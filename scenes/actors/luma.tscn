@@ -1,10 +1,11 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/actors/luma.gd" id="1_luma"]
 [ext_resource type="SpriteFrames" path="res://assets/sprites/luma/sprite_frames.tres" id="2_frames"]
 [ext_resource type="Script" path="res://scripts/actors/vitals.gd" id="4_vitals"]
 [ext_resource type="Script" path="res://scripts/actors/rastro_sensorial.gd" id="5_rastro"]
 [ext_resource type="Script" path="res://scripts/actors/combate.gd" id="6_combate"]
+[ext_resource type="Script" path="res://scripts/actors/camuflagem.gd" id="7_camu"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_colisao"]
 size = Vector2(24, 18)
@@ -42,3 +43,6 @@ script = ExtResource("5_rastro")
 
 [node name="Combate" type="Node2D" parent="."]
 script = ExtResource("6_combate")
+
+[node name="Camuflagem" type="Node2D" parent="."]
+script = ExtResource("7_camu")

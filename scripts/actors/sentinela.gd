@@ -124,6 +124,16 @@ func _atualizar_visao() -> void:
 	var para := _jogador.global_position - global_position
 	var estava := jogador_visivel
 
+	# Camuflagem: Luma está no cone, mas não está visível. A verificação vem
+	# ANTES do teste de ângulo de propósito — quem está escondida não "quase
+	# é vista", ela simplesmente não é vista.
+	var camu: Node = _jogador.get_node_or_null("Camuflagem")
+	if camu != null and camu.camuflada:
+		jogador_visivel = false
+		if estava:
+			_ao_perder_jogador()
+		return
+
 	if para.length() <= alcance_visao:
 		var ang := absf(para.normalized().angle_to(_direcao))
 		jogador_visivel = ang <= abertura_visao * 0.5
@@ -133,6 +143,14 @@ func _atualizar_visao() -> void:
 	if jogador_visivel and not estava:
 		estado = Estado.ALERTA
 		detectou_jogador.emit()
+
+
+## Perder a pista não é voltar a patrulhar na hora: a sentinela fica um tempo
+## no último lugar onde viu algo. Isso dá ao jogador a janela para se afastar
+## em vez de a sentinela simplesmente "esquecer" no mesmo frame.
+func _ao_perder_jogador() -> void:
+	estado = Estado.ALERTA
+	_destino = _jogador.global_position
 
 
 func _draw() -> void:

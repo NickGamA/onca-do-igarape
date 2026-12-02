@@ -153,6 +153,12 @@ func _custo_carregado() -> float:
 
 func _iniciar_ataque(dados: Dictionary, cor: Color, dano: int, nome: String,
 		fator_custo: float = 1.0) -> void:
+	# Atacar revela quem está camuflada. Sem isso, a camuflagem vira o jogo
+	# inteiro: o jogador bateria de dentro do esconderijo sem nunca sair.
+	var camu: Node = get_parent().get_node_or_null("Camuflagem")
+	if camu and camu.has_method("revelar"):
+		camu.revelar()
+
 	var custo: float = float(dados["custo"]) * fator_custo
 	if not _pagar(custo):
 		sem_folego.emit()
@@ -173,6 +179,11 @@ func _iniciar_ataque(dados: Dictionary, cor: Color, dano: int, nome: String,
 
 
 func _iniciar_esquiva() -> void:
+	# A esquiva também revela, pelo mesmo motivo do ataque.
+	var camu: Node = get_parent().get_node_or_null("Camuflagem")
+	if camu and camu.has_method("revelar"):
+		camu.revelar()
+
 	if not _pagar(ESQUIVA["custo"]):
 		sem_folego.emit()
 		return

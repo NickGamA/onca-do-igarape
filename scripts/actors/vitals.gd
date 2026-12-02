@@ -86,3 +86,10 @@ func gastar_folego(quantidade: float) -> bool:
 
 func liberar_recuperacao() -> void:
 	_recuperando = true
+
+
+## Usado pela camuflagem: enquanto ela drena o fôlego, a recuperação natural
+## não pode competir com a drenagem — senão o fôlego ficaria parado num valor
+## médio e a camuflagem nunca acabaria.
+func bloquear_recuperacao() -> void:
+	_recuperando = false
