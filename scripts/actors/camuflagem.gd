@@ -16,6 +16,7 @@ extends Node2D
 signal camuflagem_ativada
 signal camuflagem_desativada
 signal camuflagem_interrompida  # acabou o fôlego no meio
+signal camuflagem_negada        # tentou fora da vegetação alta
 
 ## Fôlego drenado por segundo enquanto camuflada.
 @export var drenagem: float = 17.0
@@ -32,8 +33,17 @@ var camuflada: bool = false
 ## 0 = visível, 1 = totalmente camuflada. Anima a transição.
 var visibilidade: float = 0.0
 
+## Verdadeiro quando Luma está dentro de uma zona de vegetação alta.
+var em_vegetacao: bool = false
+## Quanto tempo a tentativa de camuflar fora da vegetação foi negada.
+## O HUD e o desenho usam isso para dar o retorno visual.
+var negativa: float = 0.0
+
 var _alvo_visibilidade: float = 0.0
 var _pulso: float = 0.0
+
+const GRUPO_VEGETACAO := "vegetacao_alta"
+const DURACAO_NEGATIVA := 0.55
 
 @onready var _player: CharacterBody2D = get_parent()
 @onready var _sprite: AnimatedSprite2D = get_parent().get_node_or_null("AnimatedSprite2D")
@@ -50,11 +60,20 @@ func _physics_process(delta: float) -> void:
 	var combate: Node = _player.get_node_or_null("Combate")
 	var ocupado: bool = combate != null and combate.ocupado
 
+	_atualizar_vegetacao()
+
 	if Input.is_action_just_pressed("toggle_camouflage") and not ocupado:
 		if camuflada:
 			desativar()
-		else:
+		elif em_vegetacao:
 			ativar()
+		else:
+			_negar()
+
+	# Sair da vegetação desfaz a camuflagem na hora. Não é punição: é
+	# coerência — ela não tem onde se esconder no descampado.
+	if camuflada and not em_vegetacao:
+		desativar()
 
 	if camuflada:
 		if _vitais == null:
@@ -68,11 +87,34 @@ func _physics_process(delta: float) -> void:
 			desativar(true)
 			return
 
+	if negativa > 0.0:
+		negativa = maxf(negativa - delta, 0.0)
+		queue_redraw()
+
 	_atualizar_visibilidade(delta)
+
+
+func _atualizar_vegetacao() -> void:
+	em_vegetacao = false
+	for zona in get_tree().get_nodes_in_group(GRUPO_VEGETACAO):
+		if zona.has_method("contem") and zona.contem(_player):
+			em_vegetacao = true
+			return
+
+
+func _negar() -> void:
+	negativa = DURACAO_NEGATIVA
+	camuflagem_negada.emit()
+	queue_redraw()
 
 
 func ativar() -> void:
 	if camuflada:
+		return
+	# A vegetação é pré-requisito. Checar aqui também (e não só na entrada)
+	# protege quem chamar ativar() por código, como os testes.
+	if not em_vegetacao:
+		_negar()
 		return
 	if _vitais and _vitais.folego < folego_minimo:
 		return
@@ -118,6 +160,15 @@ func _atualizar_visibilidade(delta: float) -> void:
 
 
 func _draw() -> void:
+	# Retorno da tentativa negada: um X coral que se apaga. Sem isso, apertar
+	# o botão fora da vegetação parece um bug em vez de uma regra.
+	if negativa > 0.0:
+		var a := negativa / DURACAO_NEGATIVA
+		var d := 7.0 + (1.0 - a) * 5.0
+		var cor_n := Color("#F87863")
+		draw_line(Vector2(-d, -d - 8), Vector2(d, d - 8), Color(cor_n, 0.85 * a), 2.0, true)
+		draw_line(Vector2(d, -d - 8), Vector2(-d, d - 8), Color(cor_n, 0.85 * a), 2.0, true)
+
 	if visibilidade <= 0.01:
 		return
 	# Contorno ondulado: é o que diz "você está camuflada" sem entregar a

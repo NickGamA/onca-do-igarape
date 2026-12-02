@@ -1,0 +1,19 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/world/vegetacao_alta.gd" id="1_veg"]
+[ext_resource type="Texture2D" path="res://assets/tiles/mato_alto_0.png" id="2_m0"]
+[ext_resource type="Texture2D" path="res://assets/tiles/mato_alto_1.png" id="3_m1"]
+[ext_resource type="Texture2D" path="res://assets/tiles/mato_alto_2.png" id="4_m2"]
+[ext_resource type="Texture2D" path="res://assets/tiles/mato_alto_3.png" id="5_m3"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_veg"]
+size = Vector2(160, 96)
+
+[node name="VegetacaoAlta" type="Area2D"]
+collision_layer = 16
+collision_mask = 4
+script = ExtResource("1_veg")
+texturas = Array[Texture2D]([ExtResource("2_m0"), ExtResource("3_m1"), ExtResource("4_m2"), ExtResource("5_m3")])
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_veg")

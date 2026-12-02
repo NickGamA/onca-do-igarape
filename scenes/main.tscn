@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/sala.gd" id="1_sala"]
 [ext_resource type="Script" path="res://scripts/world/nivel.gd" id="2_nivel"]
@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="5_hud"]
 [ext_resource type="PackedScene" path="res://scenes/props/rastro.tscn" id="6_rastro"]
 [ext_resource type="PackedScene" path="res://scenes/actors/sentinela.tscn" id="7_sent"]
+[ext_resource type="PackedScene" path="res://scenes/props/vegetacao_alta.tscn" id="8_veg"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -36,6 +37,22 @@ tipo = 1
 [node name="Rastro4" parent="Rastros" instance=ExtResource("6_rastro")]
 position = Vector2(230, 230)
 tipo = 2
+
+[node name="Vegetacao" type="Node2D" parent="."]
+y_sort_enabled = false
+
+[node name="Mata1" parent="Vegetacao" instance=ExtResource("8_veg")]
+position = Vector2(200, 300)
+scale = Vector2(1.1, 1.0)
+
+[node name="Mata2" parent="Vegetacao" instance=ExtResource("8_veg")]
+position = Vector2(410, 330)
+scale = Vector2(1.2, 0.9)
+densidade = 1.0
+
+[node name="Mata3" parent="Vegetacao" instance=ExtResource("8_veg")]
+position = Vector2(600, 380)
+scale = Vector2(1.0, 1.1)
 
 [node name="Sentinela" parent="." instance=ExtResource("7_sent")]
 position = Vector2(460, 250)

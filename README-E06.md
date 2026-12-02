@@ -108,3 +108,82 @@ manter. Traz: entrada e saída da água, fôlego consumido ao mergulhar (o mesmo
 recurso, mais uma pressão sobre ele), velocidade reduzida na água, e a linha de
 visão da sentinela bloqueada por troncos e raízes — o momento em que a Area2D
 que adiei na E06 passa a ser necessária.
+
+---
+
+# Adendo E06b — Camuflagem só em vegetação alta (02/12, pedido da Helen)
+
+## O que mudou
+
+A camuflagem deixou de funcionar em qualquer lugar. Agora exige **vegetação alta**:
+Luma precisa estar dentro de uma das zonas de mato para se esconder. Fora delas,
+apertar o botão não faz nada — e um X coral aparece sobre ela por meio segundo
+para deixar claro que foi uma regra, não um bug.
+
+## Por que isso melhora o jogo
+
+Sem a restrição, camuflagem era um botão que sempre funciona: o jogador nunca
+precisa ler o cenário, só apertar. Com ela, **a vegetação vira terreno tático** —
+entrar e sair do mato passa a ser decisão de rota, e o jogador aprende onde os
+inimigos não chegam.
+
+Também resolve coerência: uma onça que desaparece no meio da água ou da terra
+batida não faz sentido.
+
+## Como foi feito
+
+`vegetacao_alta.gd` — `Area2D` que se registra no grupo `"vegetacao_alta"` e
+responde `contem(corpo)`. A `Camuflagem` pergunta a cada frame se o Player está
+dentro de alguma zona.
+
+**Decisão técnica:** `contem()` é um teste **geométrico** — converte a posição
+global do corpo para o espaço local da zona e compara com metade do
+`RectangleShape2D`. Não usei `overlaps_body()`, porque a `Area2D` só atualiza a
+lista de sobreposições **depois** do passo da física: um corpo teleportado fica
+"fora" por um ou dois frames, e como a camuflagem lê isso a cada frame, isso
+produziria um solavanco ao entrar no mato. O teste geométrico é imediato e
+independente do framerate.
+
+Sair da vegetação **desativa a camuflagem na hora**. Não é punição: ela não tem
+onde se esconder no descampado.
+
+## Arte nova
+
+O jogo não tinha arte de mato alto — as zonas apareciam como retângulos
+tracejados vazios. Gerei 4 variações de 32x32 (`scripts/gen_mato_alto.py`) e
+desenhei um campo de teste para confirmar que os tiles casam entre si. Só então
+plantei nas zonas.
+
+Por que gerar por código e não por IA de imagem: mato alto é um **padrão que se
+repete em grade de 32x32**. Uma IA desenha bonito e não desenha repetível — a
+borda de um tile não casa com a do vizinho, e o campo vira mosaico de manchas.
+
+## Validação
+
+`test_e06.gd` foi de 17 para **27 verificações**. As novas cobrem: 3 zonas no
+nível, não camuflar fora, sinal `camuflagem_negada`, retorno visual, camuflar
+dentro, e sair da vegetação desativar sozinho.
+
+```
+test_e01.gd      RESULTADO: 19 ok, 0 falhas
+test_e02.gd      RESULTADO: 27 ok, 0 falhas
+test_e03.gd      RESULTADO: 15 ok, 0 falhas
+test_e04.gd      RESULTADO: 17 ok, 0 falhas
+test_e05.gd      RESULTADO: 21 ok, 0 falhas
+test_e06.gd      RESULTADO: 27 ok, 0 falhas
+
+== TUDO VERDE ==  (126 verificações)
+```
+
+## Bug encontrado (o terceiro de camada de física neste projeto)
+
+O `Player` nunca tinha sido colocado na camada 3 (`player`) — só a **máscara**
+foi ajustada na E05. Ele continuava na camada 1. Isso passou despercebido porque
+nada consultava a camada do Player... até a vegetação precisar fazer exatamente
+isso: nenhuma zona o reconhecia como corpo sobreposto.
+
+Corrigido: `collision_layer = 4` (camada 3 na numeração de bits do Godot).
+
+Vale registrar o padrão: **três bugs de camada de física em três etapas
+seguidas**. É o tipo de erro que o `.tscn` esconde porque o número não aparece
+como código.

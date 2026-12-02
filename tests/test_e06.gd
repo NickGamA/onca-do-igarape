@@ -31,10 +31,38 @@ func _init() -> void:
 
 	_checar(cam != null, "nó Camuflagem existe")
 	_checar(not cam.camuflada, "começa visível")
+
+	# --- restrição: vegetação alta ---
+	var zonas = get_nodes_in_group("vegetacao_alta")
+	_checar(zonas.size() == 3, "3 zonas de vegetação alta no nível (obtido %d)" % zonas.size())
+
+	# fora da vegetação não camufla
+	pl.global_position = Vector2(320, 420)
+	await physics_frame
+	await physics_frame
+	_checar(not cam.em_vegetacao, "fora da vegetação: em_vegetacao = false")
+
+	var negou := [false]
+	cam.camuflagem_negada.connect(func(): negou[0] = true)
+	Input.action_press("toggle_camouflage")
+	await physics_frame
+	Input.action_release("toggle_camouflage")
+	await physics_frame
+	_checar(not cam.camuflada, "NÃO camufla fora da vegetação alta")
+	_checar(negou[0], "emite sinal camuflagem_negada")
+	_checar(cam.negativa > 0.0, "registra o retorno visual da negativa")
+
+	# dentro da vegetação camufla
+	pl.global_position = Vector2(200, 300)
+	await physics_frame
+	await physics_frame
+	_checar(cam.em_vegetacao, "dentro da vegetação: em_vegetacao = true")
 	_checar(is_equal_approx(spr.modulate.a, 1.0), "sprite opaco no início (%.2f)" % spr.modulate.a)
 
 	# --- ativar ---
+	pl.global_position = Vector2(200, 300)
 	vit.folego = vit.folego_maximo
+	await physics_frame
 	var folego0 = vit.folego
 	Input.action_press("toggle_camouflage")
 	await physics_frame
@@ -75,7 +103,9 @@ func _init() -> void:
 	_checar(spr.modulate.a > 0.8, "sprite volta a ficar opaco (%.2f)" % spr.modulate.a)
 
 	# --- esquivar também revela ---
+	pl.global_position = Vector2(200, 300)
 	vit.folego = vit.folego_maximo
+	await physics_frame
 	for i in 40:
 		await physics_frame
 		if not cb.ocupado: break
@@ -96,8 +126,12 @@ func _init() -> void:
 	for i in 90:
 		await physics_frame
 		if not cb.ocupado: break
+	# A esquiva acima deslocou Luma 92 px para a direita — provavelmente para
+	# fora da mata. Voltar para dentro antes do próximo teste.
+	pl.global_position = Vector2(200, 300)
 	vit.folego = 30.0
 	await physics_frame
+	_checar(cam.em_vegetacao, "reposicionada na vegetação para o teste do fôlego")
 
 	var interrompeu := [false]
 	cam.camuflagem_interrompida.connect(func(): interrompeu[0] = true)
@@ -116,7 +150,28 @@ func _init() -> void:
 	_checar(not cam.camuflada, "desativa sozinha quando o fôlego acaba (restou %.1f)" % vit.folego)
 	_checar(interrompeu[0], "emite sinal de interrupção por fôlego")
 
+	# --- sair da vegetação desativa ---
+	pl.global_position = Vector2(200, 300)
+	vit.folego = vit.folego_maximo
+	await physics_frame
+	for i in 10:
+		await physics_frame
+	Input.action_press("toggle_camouflage")
+	await physics_frame
+	Input.action_release("toggle_camouflage")
+	for i in 10:
+		await physics_frame
+	_checar(cam.camuflada, "camuflada dentro da vegetação")
+
+	pl.global_position = Vector2(320, 200)
+	await physics_frame
+	await physics_frame
+	_checar(not cam.em_vegetacao, "saiu da vegetação")
+	_checar(not cam.camuflada, "sair da vegetação desativa a camuflagem")
+
 	# --- sem fôlego mínimo, não entra ---
+	pl.global_position = Vector2(200, 300)
+	await physics_frame
 	vit.folego = 5.0
 	await physics_frame
 	Input.action_press("toggle_camouflage")
