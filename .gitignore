@@ -1,3 +1,37 @@
+# Godot 4 — gerado em build, não versionar
 .godot/
 *.translation
 build/
+android/build/
+export_presets.cfg
+
+# Arquivos .uid do Godot 4.4+
+#
+# ATENÇÃO: esta regra foi uma decisão deste projeto, não o padrão recomendado.
+# O Godot passou a gerar um .uid ao lado de cada script/cena/import para que
+# referências internas sobrevivam a renomear arquivo. Quando o repositório é
+# compartilhado entre máquinas, o .uid gerado localmente COLIDE com o que já
+# está versionado, e o git aborta o pull com "untracked working tree files
+# would be overwritten by merge".
+#
+# Neste projeto todas as referências de cena usam path="res://..." e não
+# uid://..., então os .uid são descartáveis e o custo de ignorá-los é zero.
+# Se um dia o projeto passar a referenciar por uid://, remover estas duas
+# linhas e aceitar o ruído de merge.
+*.gd.uid
+*.tscn.uid
+*.tres.uid
+*.res.uid
+*.shader.uid
+*.gdshader.uid
+
+# Sistema operacional
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editores
+.idea/
+.vscode/
+*.swp
+*~
