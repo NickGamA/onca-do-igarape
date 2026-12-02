@@ -119,3 +119,79 @@ tests/test_e03.gd                (regra da água atualizada)
 troncos e raízes para alcançar terreno alto e escapar de água profunda. É a
 última mecânica de movimentação do documento. Depois dela, só falta o Colosso
 (E09/E10) e as telas (E11).
+
+---
+
+# Correção pós-revisão (02/12, 17:54)
+
+## Bug: o fôlego não regenerava ao sair da água
+
+Relatado pela Helen. Real, e o pior tipo: os testes da E07 passavam porque
+nenhum deles **saía** da água e verificava a barra depois.
+
+### Causa
+
+`vitals.gd` controlava a recuperação com um booleano:
+
+```gdscript
+func gastar_folego(quantidade):
+    ...
+    _recuperando = false   # ← desligava para sempre
+```
+
+Isso funcionava quando o gasto era pontual (atacar, esquivar, uma vez por
+ação). A natação passou a gastar **a cada frame**, então o último gasto
+desligava a recuperação — e nada voltava a ligá-la. Ao sair da água, a barra
+ficava parada no valor em que estava.
+
+A camuflagem tinha o mesmo problema, mas o `desativar()` chamava
+`liberar_recuperacao()` e escondia o defeito. Nadar não tinha esse passo.
+
+### Correção
+
+O booleano virou uma **janela de pausa** de 0,35 s. Gastar abre a janela;
+quando ela fecha, a recuperação volta sozinha. Não existe mais estado
+"travado" — se algo parar de gastar, a barra volta no frame seguinte.
+
+Motivo de manter a pausa em vez de recuperar sempre: sem ela, a drenagem da
+camuflagem competiria com a recuperação e a habilidade nunca acabaria. Era
+esse o motivo original do booleano; a pausa preserva o motivo sem o defeito.
+
+Foi adicionado `drenar_folego(por_segundo, delta)` para drenagem contínua, e
+natação e camuflagem passaram a usá-lo em vez de `gastar_folego()`.
+
+### Prova
+
+O `test_e07` ganhou 7 verificações novas, e a primeira delas falharia no
+código antigo:
+
+```
+fôlego depois de 2 s nadando: 77.8
+fôlego em terra: 77.8 -> 100.0
+OK    fôlego REGENERA em terra depois de nadar (77.8 -> 100.0)
+OK    fôlego chega perto do máximo (100.0)
+OK    fôlego REGENERA ao sair da camuflagem (82.7 -> 100.0)
+```
+
+## Ajuste: velocidade na água
+
+A Helen avaliou como "quase igual à terra". Reduzido:
+
+| Meio | Antes | Agora |
+|---|---|---|
+| Água rasa | 78% | **62%** |
+| Água profunda | 55% | **40%** |
+
+## Estado
+
+```
+test_e01.gd      RESULTADO: 19 ok, 0 falhas
+test_e02.gd      RESULTADO: 27 ok, 0 falhas
+test_e03.gd      RESULTADO: 17 ok, 0 falhas
+test_e04.gd      RESULTADO: 17 ok, 0 falhas
+test_e05.gd      RESULTADO: 21 ok, 0 falhas
+test_e06.gd      RESULTADO: 27 ok, 0 falhas
+test_e07.gd      RESULTADO: 28 ok, 0 falhas
+
+== TUDO VERDE ==  (156 verificações)
+```

@@ -80,10 +80,14 @@ func _physics_process(delta: float) -> void:
 			return
 		# Drena continuamente. Se o fôlego acabar, cai sozinha — e o jogador
 		# sente isso como "acabou o ar", não como um bug.
-		if not _vitais.gastar_folego(drenagem * delta):
-			desativar(true)
-			return
-		if _vitais.folego <= 0.0:
+		# Drenagem contínua: usa drenar_folego() para não deixar a
+		# recuperação travada. O mínimo de 0,5 é o que dispara o fim.
+		if _vitais.has_method("drenar_folego"):
+			_vitais.drenar_folego(drenagem, delta, 0.5)
+		else:
+			_vitais.gastar_folego(drenagem * delta)
+		if _vitais.folego <= 0.5:
+			# fôlego acabou: sai da camuflagem e libera a recuperação
 			desativar(true)
 			return
 

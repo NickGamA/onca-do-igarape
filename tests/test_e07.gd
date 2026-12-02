@@ -143,6 +143,70 @@ func _init() -> void:
 	_checar(vit.vida == vida0, "fôlego zerado na água não tira vida (vida %d)" % vit.vida)
 	_checar(vit.folego <= 1.0, "fôlego foi a zero (%.1f)" % vit.folego)
 
+	# ============================================================
+	# BUG RELATADO PELA HELEN: fôlego não regenera ao sair da água.
+	# Este bloco é a prova. Antes da correção ele falhava: nadar chamava
+	# gastar_folego() a cada frame, e cada chamada desligava a recuperação
+	# num booleano que nunca voltava a ligar.
+	# ============================================================
+	pl.global_position = Vector2(320, 20)
+	await physics_frame
+	await physics_frame
+	_checar(nat.meio == 2, "de volta à água profunda para o teste de regeneração")
+
+	vit.folego = 100.0
+	await physics_frame
+	for i in 120:  # ~2 s nadando
+		await physics_frame
+	var apos_nadar = vit.folego
+	print("    fôlego depois de 2 s nadando: %.1f" % apos_nadar)
+	_checar(apos_nadar < 90.0, "nadar realmente gastou fôlego (%.1f)" % apos_nadar)
+
+	# sai da água
+	pl.global_position = Vector2(320, 240)
+	await physics_frame
+	await physics_frame
+	_checar(nat.meio == 0, "saiu para a terra")
+
+	# espera a pausa e mais um pouco: a barra TEM de subir
+	var inicio_regen = vit.folego
+	for i in 150:  # ~2,5 s
+		await physics_frame
+	var depois = vit.folego
+	print("    fôlego em terra: %.1f -> %.1f" % [inicio_regen, depois])
+	_checar(depois > inicio_regen + 5.0,
+			"fôlego REGENERA em terra depois de nadar (%.1f -> %.1f)" % [inicio_regen, depois])
+
+	# e continua subindo até perto do máximo
+	for i in 400:
+		await physics_frame
+	_checar(vit.folego > 85.0, "fôlego chega perto do máximo (%.1f)" % vit.folego)
+
+	# --- mesma prova para a camuflagem ---
+	vit.folego = 100.0
+	pl.global_position = Vector2(200, 300)  # dentro da vegetação
+	await physics_frame
+	await physics_frame
+	Input.action_press("toggle_camouflage")
+	await physics_frame
+	Input.action_release("toggle_camouflage")
+	await physics_frame
+	_checar(pl.get_node("Camuflagem").camuflada, "camuflada para o teste de regeneração")
+	for i in 60:
+		await physics_frame
+	var durante_camu = vit.folego
+
+	# desativa (sair da vegetação)
+	Input.action_press("toggle_camouflage")
+	await physics_frame
+	Input.action_release("toggle_camouflage")
+	await physics_frame
+	var inicio2 = vit.folego
+	for i in 150:
+		await physics_frame
+	_checar(vit.folego > inicio2 + 5.0,
+			"fôlego REGENERA ao sair da camuflagem (%.1f -> %.1f)" % [inicio2, vit.folego])
+
 	_finalizar()
 
 

@@ -24,8 +24,10 @@ enum Meio { TERRA, AGUA_RASA, AGUA_PROFUNDA }
 ## atravessar pelo raso quando existe caminho, mas não bloqueia.
 const VELOCIDADE := {
 	Meio.TERRA: 1.0,
-	Meio.AGUA_RASA: 0.78,
-	Meio.AGUA_PROFUNDA: 0.55,
+	# Reduzido na revisão da Helen: 0,78 e 0,55 pareciam "quase terra".
+	# Uma onça nadando vai a menos da metade do ritmo de caminhada.
+	Meio.AGUA_RASA: 0.62,
+	Meio.AGUA_PROFUNDA: 0.40,
 }
 
 ## Fôlego drenado por segundo em cada meio aquático.
@@ -94,12 +96,13 @@ func _drenar_folego(delta: float) -> void:
 	if taxa <= 0.0:
 		return
 
-	if not _vitais.gastar_folego(taxa * delta):
-		# fôlego acabou no meio da água: fica lenta, mas não morre
-		if not _critico_emitido:
-			_critico_emitido = true
-			folego_critico.emit()
-		return
+	# drenar_folego(), não gastar_folego(): a versão contínua abre a pausa de
+	# recuperação sem travar o estado. Era gastar_folego() aqui que deixava a
+	# barra parada depois de sair da água.
+	_vitais.drenar_folego(taxa, delta)
+	if _vitais.folego <= 0.5 and not _critico_emitido:
+		_critico_emitido = true
+		folego_critico.emit()
 
 	if _vitais.folego <= FOLEGO_CRITICO and not _critico_emitido:
 		_critico_emitido = true
