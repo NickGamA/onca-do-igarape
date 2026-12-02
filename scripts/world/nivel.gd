@@ -41,8 +41,24 @@ const ATLAS := {
 	"m": Vector2i(5, 0),
 }
 
-## Caracteres que bloqueiam a passagem nesta etapa.
-const BLOQUEIA := ["~", "#"]
+## Caracteres que bloqueiam a passagem.
+##
+## Na E07 a água passou a ser PASSAGEM, não parede: só a borda externa do mapa
+## segue sólida. Quem decide se Luma anda ou nada é o corpo dela, não o tile.
+const BLOQUEIA := []
+
+## Tamanho do tile, do TDE1 seção 3.3.
+const LADO := 32
+
+## O que cada caractere significa para o meio em que Luma está.
+const MEIO := {
+	".": 0,  # TERRA
+	",": 0,  # TERRA
+	"R": 0,  # TERRA (raiz)
+	"~": 1,  # AGUA_RASA
+	"#": 2,  # AGUA_PROFUNDA
+	"m": 1,  # AGUA_RASA (macrófita cresce na água)
+}
 
 @export var tilemap_path: NodePath = ^"../TileMapLayer"
 
@@ -67,3 +83,28 @@ func _montar(tm: TileMapLayer) -> void:
 			var coord: Vector2i = ATLAS.get(c, ATLAS["."])
 			tm.set_cell(Vector2i(x, y), 0, coord)
 	print("Nivel: %d x %d tiles montados" % [MAPA[0].length(), MAPA.size()])
+
+
+## Em que meio está uma posição global. Devolve o índice que natacao.gd usa:
+## 0 = terra, 1 = água rasa, 2 = água profunda.
+func meio_em(posicao_global: Vector2) -> int:
+	var x := int(floor(posicao_global.x / float(LADO)))
+	var y := int(floor(posicao_global.y / float(LADO)))
+	if y < 0 or y >= MAPA.size():
+		return 0
+	var linha: String = MAPA[y]
+	if x < 0 or x >= linha.length():
+		return 0
+	return int(MEIO.get(linha[x], 0))
+
+
+## O caractere do mapa em uma posição — útil para testes e depuração.
+func caractere_em(posicao_global: Vector2) -> String:
+	var x := int(floor(posicao_global.x / float(LADO)))
+	var y := int(floor(posicao_global.y / float(LADO)))
+	if y < 0 or y >= MAPA.size():
+		return ""
+	var linha: String = MAPA[y]
+	if x < 0 or x >= linha.length():
+		return ""
+	return linha[x]

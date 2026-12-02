@@ -104,28 +104,42 @@ def aguardar(job_id, intervalo=5, maximo=420, verbose=True):
 
 
 def criar_personagem(descricao, nome, direcoes=4, tamanho=48,
-                     referencia=None, seed=None, verbose=True):
+                     referencia=None, seed=None, paleta_img=None,
+                     template="lion", verbose=True):
     """create-character-v3: devolve um character_id com as direções.
 
     Custa 1 geração no modo standard (qualquer tamanho).
     """
+    # Endpoint escolhido depois de testar: o create-character-v3 RECUSA
+    # target_palette (erro 422 "extra_forbidden"), e a paleta na origem é o
+    # controle que mais importa. O with-8-directions em modo standard custa
+    # 1 geração, aceita paleta e desenha as 8 rotações; eu fico com as 4 que
+    # o jogo usa. A documentação diz "8 directions", mas o custo standard é 1.
     body = {
         "description": descricao,
-        "name": nome,
-        "n_directions": direcoes,
         "image_size": {"width": tamanho, "height": tamanho},
-        "no_background": True,
+        "mode": "standard",
+        "template_id": template,
+        "view": "low top-down",
         "outline": "single color black outline",
-        "detail": "low detail",
-        "target_palette": {"colors": PALETA_PROJETO, "max_colors": 12},
+        "shading": "detailed shading",
+        "detail": "medium detail",
+        # target_palette só funciona em mode='pro' (a API recusa com 422).
+        # No standard, o equivalente é mandar uma imagem de paleta e forçar
+        # as cores dela — mesmo efeito, custo de 1 geração.
+        "text_guidance_scale": 8.5,
     }
+    if paleta_img:
+        body["color_image"] = {"type": "base64", "base64": _b64_png(paleta_img)}
+        body["force_colors"] = True
     if referencia:
-        body["reference_image"] = _b64_png(referencia)
+        body["directions"] = {"south": {"type": "base64",
+                                        "base64": _b64_png(referencia)}}
     if seed is not None:
         body["seed"] = seed
 
-    r = requests.post(f"{API}/create-character-v3", headers=_headers(),
-                      json=body, timeout=120)
+    r = requests.post(f"{API}/create-character-with-8-directions",
+                      headers=_headers(), json=body, timeout=120)
     if r.status_code >= 400:
         raise SystemExit(f"HTTP {r.status_code}: {r.text[:800]}")
     d = r.json()

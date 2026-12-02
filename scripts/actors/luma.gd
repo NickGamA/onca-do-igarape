@@ -29,6 +29,7 @@ var direcao_olhar: Vector2 = Vector2.DOWN
 
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var _combate: Node2D = $Combate
+@onready var _natacao: Node = $Natacao
 
 
 func _ready() -> void:
@@ -57,7 +58,12 @@ func _physics_process(delta: float) -> void:
 	if entrada.length_squared() > 1.0:
 		entrada = entrada.normalized()
 
-	var alvo := entrada * velocidade
+	# A velocidade depende do meio: nadar em água profunda é 55% do ritmo em
+	# terra. Sem isso, a água seria só uma troca de cor no chão.
+	var fator := 1.0
+	if _natacao != null:
+		fator = _natacao.fator_velocidade()
+	var alvo := entrada * velocidade * fator
 
 	if entrada.length_squared() > 0.0:
 		velocity = velocity.move_toward(alvo, aceleracao * delta)

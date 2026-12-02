@@ -43,11 +43,20 @@ func _init() -> void:
 	_checar(tipos.has(Vector2i(4, 0)), "raiz presente (%d)" % tipos.get(Vector2i(4, 0), 0))
 	_checar(tipos.has(Vector2i(5, 0)), "macrófita presente (%d)" % tipos.get(Vector2i(5, 0), 0))
 
-	# colisão: tile de água deve ter polígono de física
+	# colisão: A REGRA MUDOU NA E07.
+	# Na E03 a água era parede; a partir da E07 ela é passagem e quem trata o
+	# meio é o nó Natacao do Player. O teste foi atualizado junto com a regra,
+	# e não removido: ele continua garantindo que nenhum tile de água voltou a
+	# ganhar colisão por acidente — o que travaria a natação.
 	var src = tm.tile_set.get_source(0)
-	var dados_agua = src.get_tile_data(Vector2i(2, 0), 0)
-	var polis = dados_agua.get_collision_polygons_count(0)
-	_checar(polis > 0, "água rasa tem colisão (%d polígono)" % polis)
+	for coord in [Vector2i(2, 0), Vector2i(3, 0)]:
+		var dados_agua = src.get_tile_data(coord, 0)
+		var polis = dados_agua.get_collision_polygons_count(0)
+		_checar(polis == 0, "água %s é passagem, sem colisão (%d)" % [coord, polis])
+
+	# e o nível tem de saber responder o meio de qualquer posição
+	var nivel = main.get_node("Nivel")
+	_checar(nivel.has_method("meio_em"), "nível expõe meio_em() para a natação")
 
 	var dados_terra = src.get_tile_data(Vector2i(0, 0), 0)
 	_checar(dados_terra.get_collision_polygons_count(0) == 0, "margem seca NÃO bloqueia (passa por cima)")
