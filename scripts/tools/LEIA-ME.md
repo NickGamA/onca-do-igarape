@@ -144,3 +144,67 @@ python3 scripts/tools/montar_sprite_frames.py --pasta assets/sprites/luma \
 - Dois bugs foram corrigidos durante o teste: a linha dos pés vinha em
   coordenada absoluta do arquivo de origem (saía 50 num canvas de 48) e frames
   maiores que o canvas eram cortados em silêncio.
+
+---
+
+# PixelLab — conexão e o primeiro clipe
+
+## Estado da conta (verificado em 02/12/2026)
+
+```
+crédito: US$ 0,00
+plano:   trial (sem plano)
+gerações: 40 de 40
+```
+
+**São 40 gerações para decidir.** Não são renováveis sem assinar. Trate como
+orçamento de teste, não de produção.
+
+## Conectar
+
+A chave fica em `.secrets/pixellab.env` (na raiz do workspace, fora do git):
+
+```
+PIXELLAB_API_KEY=sua_chave
+```
+
+Conferir:
+
+```sh
+python3 scripts/tools/pixellab_client.py --saldo
+```
+
+## Custo do primeiro passo
+
+Criar a Luma com 4 direções a 48x48: **1 geração**. A conta abre todas as
+direções de uma vez, e a v3 usa a direção Sul como base para as outras três.
+
+## O comando
+
+```sh
+python3 scripts/tools/pixellab_client.py --criar-personagem "..." --nome luma
+```
+
+Isso já envia:
+
+- `target_palette` com as **12 cores do projeto** — o modelo gera dentro da
+  paleta em vez de eu corrigir por aproximação depois
+- `no_background: True`
+- `outline: "single color black outline"` (o contorno da seção 3.3 do TDE1)
+- `detail: "low detail"` — pixel art 48x48 não comporta detalhe médio
+
+## Depois de criar
+
+```sh
+# animar idle (4 frames) na direção Sul
+python3 scripts/tools/pixellab_client.py --animar <CHARACTER_ID> \
+    --acao "idle breathing, alert posture" --direcao south --frames 4 \
+    --saida tmp/pixellab_idle
+
+# importar para o projeto (normaliza, nomeia, monta o .tres, roda os testes)
+python3 scripts/tools/importar_animacao.py --ator luma --estado idle \
+    --entrada tmp/pixellab_idle --direcao south --dry-run
+```
+
+O `--direcao south` vai sobrescrever o idle provisório da E01. **Faça o dry-run
+primeiro e olhe a folha de contato** antes de importar de verdade.
