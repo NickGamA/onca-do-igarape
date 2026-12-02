@@ -1,0 +1,95 @@
+[gd_resource type="SpriteFrames" load_steps=13 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_idle_south.png" id="1_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_walk_south_0.png" id="2_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_walk_south_1.png" id="3_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_idle_north.png" id="4_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_walk_north_0.png" id="5_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_walk_north_1.png" id="6_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_idle_east.png" id="7_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_walk_east_0.png" id="8_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_walk_east_1.png" id="9_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_idle_west.png" id="10_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_walk_west_0.png" id="11_tex"]
+[ext_resource type="Texture2D" path="res://assets/sprites/luma/luma_walk_west_1.png" id="12_tex"]
+
+[resource]
+animations = [
+{
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("1_tex")
+}],
+"loop": true,
+"name": &"idle_south",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("2_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("3_tex")
+}],
+"loop": true,
+"name": &"walk_south",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("4_tex")
+}],
+"loop": true,
+"name": &"idle_north",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("5_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("6_tex")
+}],
+"loop": true,
+"name": &"walk_north",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("7_tex")
+}],
+"loop": true,
+"name": &"idle_east",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("8_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("9_tex")
+}],
+"loop": true,
+"name": &"walk_east",
+"speed": 8.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("10_tex")
+}],
+"loop": true,
+"name": &"idle_west",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": ExtResource("11_tex")
+}, {
+"duration": 1.0,
+"texture": ExtResource("12_tex")
+}],
+"loop": true,
+"name": &"walk_west",
+"speed": 8.0
+}
+]

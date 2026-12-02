@@ -1,0 +1,73 @@
+extends Node
+## Vitals — vida e fôlego de Luma (E02)
+##
+## Fica como nó filho do Player, para que o HUD escute por sinal em vez de
+## ficar procurando valores na cena. Isso é o que permite trocar a Luma por
+## outro personagem sem quebrar o HUD.
+##
+## Regra do TDE1 (seção 3.4): a vida tem 3 segmentos (as garras) e o fôlego é
+## uma barra contínua. A cor nunca é o único indicador de estado — quem desenha
+## é o HUD, que associa cada estado a uma forma diferente.
+
+signal vida_alterada(atual: int, maxima: int)
+signal folego_alterado(atual: float, maxima: float)
+signal morreu
+
+@export var vida_maxima: int = 3
+@export var folego_maximo: float = 100.0
+## Quanto o fôlego se recupera por segundo quando não está sendo gasto.
+@export var recuperacao_folego: float = 14.0
+
+var vida: int
+var folego: float
+
+var _recuperando: bool = true
+
+
+func _ready() -> void:
+	vida = vida_maxima
+	folego = folego_maximo
+	# espera um frame para que o HUD já tenha conectado os sinais
+	emitir_tudo.call_deferred()
+
+
+func emitir_tudo() -> void:
+	vida_alterada.emit(vida, vida_maxima)
+	folego_alterado.emit(folego, folego_maximo)
+
+
+func _process(delta: float) -> void:
+	if _recuperando and folego < folego_maximo:
+		folego = minf(folego + recuperacao_folego * delta, folego_maximo)
+		folego_alterado.emit(folego, folego_maximo)
+
+
+func receber_dano(quantidade: int = 1, invulneravel: bool = false) -> void:
+	if invulneravel or vida <= 0:
+		return
+	vida = maxi(vida - quantidade, 0)
+	vida_alterada.emit(vida, vida_maxima)
+	if vida == 0:
+		morreu.emit()
+
+
+func curar(quantidade: int = 1) -> void:
+	vida = mini(vida + quantidade, vida_maxima)
+	vida_alterada.emit(vida, vida_maxima)
+
+
+func tem_folego(quantidade: float) -> bool:
+	return folego >= quantidade
+
+
+func gastar_folego(quantidade: float) -> bool:
+	if folego < quantidade:
+		return false
+	folego -= quantidade
+	folego_alterado.emit(folego, folego_maximo)
+	_recuperando = false
+	return true
+
+
+func liberar_recuperacao() -> void:
+	_recuperando = true

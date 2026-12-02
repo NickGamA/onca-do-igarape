@@ -1,0 +1,69 @@
+extends CharacterBody2D
+## Luma — movimentação (E01)
+##
+## Responsabilidade única desta etapa: andar em 8 direções, escolher a animação
+## pela direção e manter a ordem de profundidade (y-sort) correta.
+## Combate, camuflagem e fôlego entram nas etapas E05 e E06.
+##
+## Decisão de design: a colisão tem 24x18 e o sprite tem 48x48, como definido no
+## TDE1 (seção 3.3). Por isso o sprite fica deslocado para cima em relação ao
+## centro da colisão — os pés é que pisam no chão, não o meio da imagem.
+
+@export var velocidade: float = 92.0
+## Quanto tempo o sprite leva para virar o lado visualmente. 0 = instantâneo.
+@export var aceleracao: float = 900.0
+@export var desaceleracao: float = 1100.0
+
+const DIRECOES := {
+	"south": Vector2.DOWN,
+	"north": Vector2.UP,
+	"east": Vector2.RIGHT,
+	"west": Vector2.LEFT,
+}
+
+var _ultima_direcao: String = "south"
+
+@onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
+
+
+func _ready() -> void:
+	# O y-sort usa a posição Y do nó para decidir quem desenha na frente.
+	# Isso faz a onça passar por trás da árvore quando está acima dela.
+	y_sort_enabled = true
+	_animar("idle", _ultima_direcao)
+
+
+func _physics_process(delta: float) -> void:
+	var entrada := Vector2(
+		Input.get_axis("move_left", "move_right"),
+		Input.get_axis("move_up", "move_down")
+	)
+
+	if entrada.length_squared() > 1.0:
+		entrada = entrada.normalized()
+
+	var alvo := entrada * velocidade
+
+	if entrada.length_squared() > 0.0:
+		velocity = velocity.move_toward(alvo, aceleracao * delta)
+		_ultima_direcao = _direcao_de(entrada)
+		_animar("walk", _ultima_direcao)
+	else:
+		velocity = velocity.move_toward(Vector2.ZERO, desaceleracao * delta)
+		_animar("idle", _ultima_direcao)
+
+	move_and_slide()
+
+
+func _direcao_de(entrada: Vector2) -> String:
+	# Prioriza o eixo de maior intensidade para não piscar entre animações
+	# quando o jogador anda na diagonal.
+	if absf(entrada.x) > absf(entrada.y):
+		return "east" if entrada.x > 0.0 else "west"
+	return "south" if entrada.y > 0.0 else "north"
+
+
+func _animar(estado: String, direcao: String) -> void:
+	var nome := "%s_%s" % [estado, direcao]
+	if _sprite.animation != nome:
+		_sprite.play(nome)

@@ -1,0 +1,40 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/actors/luma.gd" id="1_luma"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/luma/sprite_frames.tres" id="2_frames"]
+[ext_resource type="Texture2D" path="res://assets/tiles/arvore_teste.png" id="3_arvore"]
+[ext_resource type="Script" path="res://scripts/actors/vitals.gd" id="4_vitals"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_colisao"]
+size = Vector2(24, 18)
+
+[node name="Player" type="CharacterBody2D"]
+y_sort_enabled = true
+motion_mode = 1
+script = ExtResource("1_luma")
+
+[node name="Sombra" type="Polygon2D" parent="."]
+color = Color(0.0627451, 0.113725, 0.141176, 0.35)
+polygon = PackedVector2Array(-9, 8, 9, 8, 7, 11, -7, 11)
+show_behind_parent = true
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
+position = Vector2(0, -14)
+sprite_frames = ExtResource("2_frames")
+animation = &"idle_south"
+autoplay = "idle_south"
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_colisao")
+
+[node name="Camera2D" type="Camera2D" parent="."]
+position = Vector2(0, -14)
+position_smoothing_enabled = true
+position_smoothing_speed = 8.0
+
+[node name="Arvore" type="Sprite2D" parent="."]
+position = Vector2(0, -60)
+texture = ExtResource("3_arvore")
+
+[node name="Vitals" type="Node" parent="."]
+script = ExtResource("4_vitals")
