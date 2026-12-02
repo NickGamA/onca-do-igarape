@@ -1,0 +1,90 @@
+extends SceneTree
+## Teste da E03: cenário em TileMapLayer e colisão da água.
+
+var falhas: Array[String] = []
+var ok: int = 0
+
+
+func _checar(cond: bool, desc: String) -> void:
+	if cond:
+		ok += 1
+		print("  OK    ", desc)
+	else:
+		falhas.append(desc)
+		print("  FALHA ", desc)
+
+
+func _init() -> void:
+	print("=== Teste E03: Margem Alta ===")
+
+	var main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	await process_frame
+
+	var tm = main.get_node_or_null("TileMapLayer")
+	_checar(tm != null, "TileMapLayer existe")
+	if tm == null:
+		_finalizar(); return
+
+	_checar(tm.tile_set != null, "TileSet atribuído")
+	_checar(tm.tile_set.get_source_count() == 1, "1 fonte de tiles")
+
+	var usados: Array = tm.get_used_cells()
+	_checar(usados.size() == 30 * 17, "todas as %d células preenchidas (obtido %d)" % [30 * 17, usados.size()])
+
+	# tipos de tile presentes
+	var tipos := {}
+	for c in usados:
+		var coord = tm.get_cell_atlas_coords(c)
+		tipos[coord] = tipos.get(coord, 0) + 1
+	_checar(tipos.has(Vector2i(2, 0)), "água rasa presente (%d)" % tipos.get(Vector2i(2, 0), 0))
+	_checar(tipos.has(Vector2i(3, 0)), "água profunda presente (%d)" % tipos.get(Vector2i(3, 0), 0))
+	_checar(tipos.has(Vector2i(4, 0)), "raiz presente (%d)" % tipos.get(Vector2i(4, 0), 0))
+	_checar(tipos.has(Vector2i(5, 0)), "macrófita presente (%d)" % tipos.get(Vector2i(5, 0), 0))
+
+	# colisão: tile de água deve ter polígono de física
+	var src = tm.tile_set.get_source(0)
+	var dados_agua = src.get_tile_data(Vector2i(2, 0), 0)
+	var polis = dados_agua.get_collision_polygons_count(0)
+	_checar(polis > 0, "água rasa tem colisão (%d polígono)" % polis)
+
+	var dados_terra = src.get_tile_data(Vector2i(0, 0), 0)
+	_checar(dados_terra.get_collision_polygons_count(0) == 0, "margem seca NÃO bloqueia (passa por cima)")
+
+	# o player está sobre terra, não sobre água
+	var pl = main.get_node("Player")
+	var celula = tm.local_to_map(tm.to_local(pl.global_position))
+	var coord_player = tm.get_cell_atlas_coords(celula)
+	_checar(coord_player != Vector2i(2, 0) and coord_player != Vector2i(3, 0),
+			"Luma começa em terra firme (tile %s)" % coord_player)
+
+	# andar para cima deve bater na água
+	var y0 = pl.global_position.y
+	Input.action_press("move_up")
+	for i in 60:
+		await physics_frame
+	Input.action_release("move_up")
+	for i in 20:
+		await physics_frame
+	var subiu = y0 - pl.global_position.y
+	_checar(subiu > 8.0, "andou para cima %.0f px" % subiu)
+	_checar(subiu < 120.0, "parou antes de atravessar a água (limite do tilemap)")
+
+	# limites da sala continuam funcionando
+	var cam = pl.get_node("Camera2D")
+	_checar(cam.limit_right > cam.limit_left, "limites de câmera preservados")
+	_checar(main.get_node("HUD") != null, "HUD preservado da E02")
+
+	_finalizar()
+
+
+func _finalizar() -> void:
+	print("")
+	print("=== RESULTADO: %d ok, %d falhas ===" % [ok, falhas.size()])
+	if not falhas.is_empty():
+		for f in falhas: print("  - ", f)
+		quit(1)
+	else:
+		print("  Todos os testes passaram.")
+		quit(0)
