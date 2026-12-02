@@ -36,6 +36,7 @@ func _ready() -> void:
 	# O y-sort usa a posição Y do nó para decidir quem desenha na frente.
 	# Isso faz a onça passar por trás da árvore quando está acima dela.
 	y_sort_enabled = true
+	add_to_group("player")
 	_animar("idle", _ultima_direcao)
 
 

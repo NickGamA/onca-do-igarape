@@ -19,6 +19,13 @@ var vida_max: int = 3
 var folego: float = 100.0
 var folego_max: float = 100.0
 
+## Barra do chefe (seção 3.4 do TDE1: "barra horizontal larga surge no terço
+## superior central da tela com o nome do oponente"). Some quando não há chefe.
+var chefe_visivel: bool = false
+var chefe_nome: String = ""
+var chefe_fracao: float = 1.0
+var chefe_fase: String = ""
+
 var _brilho: float = 0.0   # pulso ao perder vida
 
 
@@ -48,6 +55,33 @@ func _draw() -> void:
 	_desenhar_garras(Vector2(16, 20))
 	_desenhar_folego(Vector2(16, 38))
 	_desenhar_seletor(Vector2(30, size.y - 34))
+	if chefe_visivel:
+		_desenhar_barra_chefe()
+
+
+## Barra do chefe. Larga, no terço superior central. A cor é Alerta Coral
+## (tabela 1 do TDE1), e a fase aparece escrita abaixo — não só na cor,
+## respeitando a nota de acessibilidade da seção 3.4.
+func _desenhar_barra_chefe() -> void:
+	var largura := 260.0
+	var altura := 8.0
+	var x := (size.x - largura) * 0.5
+	var y := size.y * 0.08
+
+	# fundo escuro com folga para o nome
+	draw_rect(Rect2(x - 4, y - 14, largura + 8, altura + 22), Color(NOITE, 0.72), true)
+
+	draw_rect(Rect2(x, y, largura, altura), Color(NOITE, 0.9), true)
+	if chefe_fracao > 0.0:
+		draw_rect(Rect2(x, y, largura * clampf(chefe_fracao, 0.0, 1.0), altura), CORAL, true)
+	draw_rect(Rect2(x, y, largura, altura), Color(CORAL, 0.9), false, 1.0)
+
+	var fonte := ThemeDB.fallback_font
+	draw_string(fonte, Vector2(x, y - 3), chefe_nome,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MARFIM)
+	if chefe_fase != "":
+		draw_string(fonte, Vector2(x + largura, y - 3), chefe_fase,
+				HORIZONTAL_ALIGNMENT_RIGHT, 80, 8, Color(MARFIM, 0.75))
 
 
 ## Vida em 3 garras. Cheia = âmbar sólido. Vazia = apenas contorno.
