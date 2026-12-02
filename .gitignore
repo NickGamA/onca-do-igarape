@@ -35,3 +35,7 @@ desktop.ini
 .vscode/
 *.swp
 *~
+
+# Folhas de contato de animação (revisão, não asset)
+assets/sprites/*/_contato_*.png
+assets/sprites/*/*_meta.json
