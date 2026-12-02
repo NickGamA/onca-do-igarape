@@ -6,6 +6,8 @@
 size = Vector2(16, 16)
 
 [node name="Sentinela" type="CharacterBody2D"]
+collision_layer = 8
+collision_mask = 1
 y_sort_enabled = true
 motion_mode = 1
 script = ExtResource("1_sent")

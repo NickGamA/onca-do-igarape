@@ -22,6 +22,8 @@ var vida: int
 var folego: float
 
 var _recuperando: bool = true
+## Fração de segundo em que dano é ignorado (esquiva, i-frames).
+var _invencivel: float = 0.0
 
 
 func _ready() -> void:
@@ -37,13 +39,26 @@ func emitir_tudo() -> void:
 
 
 func _process(delta: float) -> void:
+	if _invencivel > 0.0:
+		_invencivel = maxf(_invencivel - delta, 0.0)
+
 	if _recuperando and folego < folego_maximo:
 		folego = minf(folego + recuperacao_folego * delta, folego_maximo)
 		folego_alterado.emit(folego, folego_maximo)
 
 
+## Janela de invulnerabilidade. Não zera as anteriores: soma o maior valor,
+## para uma esquiva no meio de um i-frame não encurtar a proteção.
+func ficar_invencivel(segundos: float) -> void:
+	_invencivel = maxf(_invencivel, segundos)
+
+
+func esta_invencivel() -> bool:
+	return _invencivel > 0.0
+
+
 func receber_dano(quantidade: int = 1, invulneravel: bool = false) -> void:
-	if invulneravel or vida <= 0:
+	if invulneravel or _invencivel > 0.0 or vida <= 0:
 		return
 	vida = maxi(vida - quantidade, 0)
 	vida_alterada.emit(vida, vida_maxima)

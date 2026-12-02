@@ -63,12 +63,10 @@ func _init() -> void:
 		var walk_n = spr.sprite_frames.get_frame_count("walk_south")
 		_checar(walk_n == 2, "walk_south tem 2 quadros (obtido: %d)" % walk_n)
 
-	# 5. y_sort ligado no player e nas árvores
+	# 5. y_sort ligado no player
+	# (a árvore de teste da E01 saiu na E03, quando o cenário virou TileMap —
+	#  ela seguia o Player e apareceu como bug na revisão visual da E03)
 	_checar(player.y_sort_enabled, "y_sort ligado no Player")
-	var arv = main.get_node_or_null("Arvore1")
-	_checar(arv != null, "Arvore1 existe")
-	if arv:
-		_checar(arv.y_sort_enabled, "y_sort ligado na Arvore1")
 
 	# 6. câmera com suavização
 	var cam = player.get_node_or_null("Camera2D")

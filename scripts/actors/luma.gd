@@ -23,7 +23,12 @@ const DIRECOES := {
 
 var _ultima_direcao: String = "south"
 
+## Direção para onde Luma olha, em vetor. O combate usa isso para saber
+## para onde o golpe vai — se lesse o input, o golpe iria para a diagonál.
+var direcao_olhar: Vector2 = Vector2.DOWN
+
 @onready var _sprite: AnimatedSprite2D = $AnimatedSprite2D
+@onready var _combate: Node2D = $Combate
 
 
 func _ready() -> void:
@@ -34,6 +39,16 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Durante um ataque ou esquiva, quem manda no movimento é o Combate.
+	# Sem isso, o jogador poderia andar livremente enquanto golpeia — e o
+	# "avanço" do golpe, que é o que dá peso ao ataque, seria anulado.
+	if _combate and _combate.ocupado:
+		# O Combate (prioridade -10) já escreveu velocity e já chamou
+		# move_and_slide neste frame. Luma se retira por completo: quando os
+		# dois mexiam, cada ação corria em dobro.
+		_animar("idle", _ultima_direcao)
+		return
+
 	var entrada := Vector2(
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
@@ -47,6 +62,7 @@ func _physics_process(delta: float) -> void:
 	if entrada.length_squared() > 0.0:
 		velocity = velocity.move_toward(alvo, aceleracao * delta)
 		_ultima_direcao = _direcao_de(entrada)
+		direcao_olhar = entrada.normalized()
 		_animar("walk", _ultima_direcao)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, desaceleracao * delta)

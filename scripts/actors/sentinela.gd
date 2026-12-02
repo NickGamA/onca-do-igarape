@@ -9,8 +9,9 @@ extends CharacterBody2D
 ## O cone aqui é desenhado, não é Area2D — mais barato e suficiente na E04.
 
 signal detectou_jogador
+signal morreu
 
-enum Estado { PATRULHANDO, ALERTA }
+enum Estado { PATRULHANDO, ALERTA, ATORDOADO, MORTO }
 
 @export var velocidade: float = 34.0
 @export var ponto_a: Vector2 = Vector2(0, 0)
@@ -24,6 +25,17 @@ enum Estado { PATRULHANDO, ALERTA }
 var estado: Estado = Estado.PATRULHANDO
 var jogador_visivel: bool = false
 
+@export var vida_maxima: int = 5
+var vida: int = 5
+## Tempo atordoado após levar dano — é a janela de contra-ataque do jogador.
+@export var tempo_atoroado: float = 0.45
+## Empurrão do golpe, em pixels.
+@export var empurrao_dano: float = 26.0
+
+var _tempo_estado: float = 0.0
+var _empurrao: Vector2 = Vector2.ZERO
+var _piscar: float = 0.0
+
 var _destino: Vector2
 var _jogador: Node2D
 var _direcao: Vector2 = Vector2.RIGHT
@@ -33,11 +45,59 @@ const VELOCIDADE_ALERTA := 1.7
 
 func _ready() -> void:
 	add_to_group("inimigo")
+	vida = vida_maxima
 	_destino = ponto_b
 	_jogador = get_tree().get_current_scene().get_node_or_null("Player") if get_tree().get_current_scene() else null
 
 
+func receber_dano(quantidade: int, direcao: Vector2 = Vector2.ZERO) -> void:
+	if estado == Estado.MORTO:
+		return
+	vida = maxi(vida - quantidade, 0)
+	_piscar = 0.18
+	_empurrao = direcao.normalized() * empurrao_dano
+	_tempo_estado = 0.0
+
+	if vida <= 0:
+		estado = Estado.MORTO
+		velocity = Vector2.ZERO
+		set_physics_process(false)
+		_morrer()
+		return
+
+	estado = Estado.ATORDOADO
+	queue_redraw()
+
+
+func _morrer() -> void:
+	morreu.emit()
+	var tween := create_tween()
+	tween.tween_property(self, "modulate:a", 0.0, 0.35)
+	tween.tween_callback(queue_free)
+
+
 func _physics_process(delta: float) -> void:
+	if _piscar > 0.0:
+		_piscar = maxf(_piscar - delta, 0.0)
+		queue_redraw()
+
+	# Empurrão do dano decai rápido — dá impacto sem tirar o inimigo do lugar.
+	if _empurrao.length() > 1.0:
+		_empurrao = _empurrao.move_toward(Vector2.ZERO, 260.0 * delta)
+		velocity = _empurrao
+		move_and_slide()
+		queue_redraw()
+		return
+
+	if estado == Estado.ATORDOADO:
+		_tempo_estado += delta
+		velocity = Vector2.ZERO
+		if _tempo_estado >= tempo_atoroado:
+			estado = Estado.ALERTA
+			_tempo_estado = 0.0
+			queue_redraw()
+		return
+
 	_atualizar_visao()
 
 	if estado == Estado.ALERTA and jogador_visivel and _jogador:
@@ -82,7 +142,10 @@ func _draw() -> void:
 		Vector2(0, -10), Vector2(7, -4), Vector2(6, 8),
 		Vector2(-6, 8), Vector2(-7, -4),
 	])
-	draw_colored_polygon(corpo, Color("#2A1F1A"))
+	var cor_corpo := Color("#2A1F1A")
+	if _piscar > 0.0:
+		cor_corpo = cor_corpo.lerp(Color("#F4E8C9"), clampf(_piscar / 0.18, 0.0, 1.0))
+	draw_colored_polygon(corpo, cor_corpo)
 	var fechado := corpo.duplicate()
 	fechado.append(corpo[0])
 	draw_polyline(fechado, Color("#F87863") if estado == Estado.ALERTA else Color("#7A5F47"), 1.5, true)
@@ -92,12 +155,45 @@ func _draw() -> void:
 	draw_circle(Vector2(-2.5, olho_y), 1.3, cor_cone.lightened(0.25))
 	draw_circle(Vector2(2.5, olho_y), 1.3, cor_cone.lightened(0.25))
 
-	# Cone de visão: desenhado por cima, translúcido.
-	var cor := Color(cor_cone, 0.16 if estado == Estado.ALERTA else 0.09)
+	# Barra de vida: só aparece depois do primeiro dano. Antes disso seria
+	# ruído visual — o jogador ainda não tem motivo para se importar.
+	if vida < vida_maxima and estado != Estado.MORTO:
+		var largura := 16.0
+		var fracao_s := float(vida) / float(maxi(vida_maxima, 1))
+		draw_rect(Rect2(-largura * 0.5, -16, largura, 2.5), Color(0x10, 0x1D, 0x24, 0.75))
+		draw_rect(Rect2(-largura * 0.5, -16, largura * fracao_s, 2.5), cor_cone)
+
+	# Cone de visão em GRADIENTE, não em bloco chapado.
+	# Antes era um polígono de opacidade única e virava um holofote de palco.
+	# A solução: subdividir o cone em fatias e ir dissolvendo até ficar quase
+	# nada na ponta. O jogador lê o alcance sem o cone competir com a cena.
+	# Em alerta, o gradiente fica mais denso e mais quente — a mudança de
+	# INTENSIDADE é o aviso, não uma cor berrante.
 	var base := _direcao.angle()
-	var pts := PackedVector2Array([Vector2.ZERO])
-	var segmentos := 12
-	for i in segmentos + 1:
-		var a := base - abertura_visao * 0.5 + abertura_visao * float(i) / float(segmentos)
-		pts.append(Vector2(cos(a), sin(a)) * alcance_visao)
-	draw_colored_polygon(pts, cor)
+	var segmentos := 14
+	var fatias := 5
+	var alfa_base := 0.115 if estado == Estado.ALERTA else 0.055
+	var cor := cor_cone if estado == Estado.ALERTA else cor_cone.darkened(0.25)
+
+	for f in fatias:
+		var r0 := alcance_visao * float(f) / float(fatias)
+		var r1 := alcance_visao * float(f + 1) / float(fatias)
+		# Dissolve do centro para a ponta: a queda não é linear, senão ainda
+		# aparece uma borda dura na última fatia.
+		var queda := 1.0 - float(f) / float(fatias)
+		var alfa := alfa_base * pow(queda, 1.6)
+		var pts := PackedVector2Array()
+		for i in segmentos + 1:
+			var a := base - abertura_visao * 0.5 + abertura_visao * float(i) / float(segmentos)
+			pts.append(Vector2(cos(a), sin(a)) * r0)
+		for i in range(segmentos, -1, -1):
+			var a := base - abertura_visao * 0.5 + abertura_visao * float(i) / float(segmentos)
+			pts.append(Vector2(cos(a), sin(a)) * r1)
+		draw_colored_polygon(pts, Color(cor, alfa))
+
+	# Duas linhas-guia fracas nas bordas: dão a FORMA do alcance sem preencher.
+	var borda := Color(cor, 0.16 if estado == Estado.ALERTA else 0.085)
+	for sinal: float in [-1.0, 1.0]:
+		var a: float = base + abertura_visao * 0.5 * sinal
+		draw_line(Vector2(cos(a), sin(a)) * 10.0,
+				Vector2(cos(a), sin(a)) * alcance_visao, borda, 1.0, true)
