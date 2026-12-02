@@ -1,0 +1,14 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/actors/sentinela.gd" id="1_sent"]
+
+[sub_resource type="RectangleShape2D" id="RectangleShape2D_sent"]
+size = Vector2(16, 16)
+
+[node name="Sentinela" type="CharacterBody2D"]
+y_sort_enabled = true
+motion_mode = 1
+script = ExtResource("1_sent")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("RectangleShape2D_sent")

@@ -1,8 +1,9 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/actors/luma.gd" id="1_luma"]
 [ext_resource type="SpriteFrames" path="res://assets/sprites/luma/sprite_frames.tres" id="2_frames"]
 [ext_resource type="Script" path="res://scripts/actors/vitals.gd" id="4_vitals"]
+[ext_resource type="Script" path="res://scripts/actors/rastro_sensorial.gd" id="5_rastro"]
 
 [sub_resource type="RectangleShape2D" id="RectangleShape2D_colisao"]
 size = Vector2(24, 18)
@@ -33,3 +34,6 @@ position_smoothing_speed = 8.0
 
 [node name="Vitals" type="Node" parent="."]
 script = ExtResource("4_vitals")
+
+[node name="RastroSensorial" type="Node2D" parent="."]
+script = ExtResource("5_rastro")

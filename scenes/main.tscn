@@ -1,10 +1,12 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/sala.gd" id="1_sala"]
 [ext_resource type="Script" path="res://scripts/world/nivel.gd" id="2_nivel"]
 [ext_resource type="TileSet" path="res://assets/tiles/terreno.tres" id="3_tileset"]
 [ext_resource type="PackedScene" path="res://scenes/actors/luma.tscn" id="4_luma"]
 [ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="5_hud"]
+[ext_resource type="PackedScene" path="res://scenes/props/rastro.tscn" id="6_rastro"]
+[ext_resource type="PackedScene" path="res://scenes/actors/sentinela.tscn" id="7_sent"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -16,6 +18,29 @@ tile_set = ExtResource("3_tileset")
 [node name="Nivel" type="Node2D" parent="."]
 script = ExtResource("2_nivel")
 tilemap_path = NodePath("../TileMapLayer")
+
+[node name="Rastros" type="Node2D" parent="."]
+y_sort_enabled = false
+
+[node name="Rastro1" parent="Rastros" instance=ExtResource("6_rastro")]
+position = Vector2(270, 262)
+
+[node name="Rastro2" parent="Rastros" instance=ExtResource("6_rastro")]
+position = Vector2(300, 240)
+tipo = 0
+
+[node name="Rastro3" parent="Rastros" instance=ExtResource("6_rastro")]
+position = Vector2(360, 268)
+tipo = 1
+
+[node name="Rastro4" parent="Rastros" instance=ExtResource("6_rastro")]
+position = Vector2(230, 230)
+tipo = 2
+
+[node name="Sentinela" parent="." instance=ExtResource("7_sent")]
+position = Vector2(460, 250)
+ponto_a = Vector2(400, 250)
+ponto_b = Vector2(560, 250)
 
 [node name="Player" parent="." instance=ExtResource("4_luma")]
 position = Vector2(320, 260)
