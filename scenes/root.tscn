@@ -1,0 +1,16 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/main.tscn" id="1_jogo"]
+[ext_resource type="Script" path="res://scripts/ui/gerenciador_telas.gd" id="2_ger"]
+[ext_resource type="PackedScene" path="res://scenes/ui/telas.tscn" id="3_telas"]
+
+[node name="Root" type="Node"]
+
+[node name="Jogo" parent="." instance=ExtResource("1_jogo")]
+
+[node name="UI" parent="." instance=ExtResource("3_telas")]
+process_mode = 3
+
+[node name="Gerenciador" type="Node" parent="."]
+process_mode = 3
+script = ExtResource("2_ger")

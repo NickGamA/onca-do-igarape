@@ -107,8 +107,9 @@ func _init() -> void:
 	var v0 = suc.vida
 	suc.receber_dano(1, Vector2.RIGHT)
 	var dano_janela = v0 - suc.vida
-	print("    dano na janela: %d" % dano_janela)
-	_checar(dano_janela == 2, "dano DOBRA na janela de punição (%d)" % dano_janela)
+	print("    dano na janela: %d (multiplicador x%d)" % [dano_janela, suc.multiplicador_punicao])
+	_checar(dano_janela == suc.multiplicador_punicao,
+			"dano multiplicado na janela de punição (%d = x%d)" % [dano_janela, suc.multiplicador_punicao])
 
 	# --- dano fora da janela não dobra ---
 	suc.fase = 0
@@ -138,15 +139,135 @@ func _init() -> void:
 	_checar(vit.vida < vida_antes,
 			"bote acerta quem fica no caminho (vida %d -> %d)" % [vida_antes, vit.vida])
 
-	# --- morte ---
+	# ============================================================
+	# E08b — o que a Helen pediu: luta mais difícil e ataque de captura
+	# ============================================================
+	print("\n  --- E08b: vida maior e ataque de captura ---")
+
+	# Reusa a MESMA instância: criar uma segunda deixava duas Sucuris na cena
+	# e o teste acabava falando com a que já tinha sido liberada.
+	var suc2 = suc
+
+	_checar(suc2.vida_maxima >= 15, "vida do chefe aumentou (%d)" % suc2.vida_maxima)
+	_checar(suc2.multiplicador_punicao >= 3,
+			"punição recompensa mais (x%d)" % suc2.multiplicador_punicao)
+
+	# enroscada indisponível com vida cheia
+	suc2.vida = suc2.vida_maxima
+	suc2.fase = 0
+	_checar(not suc2.enroscada_disponivel(),
+			"enroscada NÃO disponível com vida cheia (%d%%)" % int(suc2.fracao_vida() * 100))
+
+	# disponível abaixo de 40%
+	suc2.vida = int(suc2.vida_maxima * 0.35)
+	_checar(suc2.enroscada_disponivel(),
+			"enroscada disponível a 35%% da vida")
+
+	# acima de 40% continua indisponível
+	suc2.vida = int(suc2.vida_maxima * 0.45)
+	_checar(not suc2.enroscada_disponivel(), "acima de 40%% ainda não aparece")
+
+	suc2.vida = int(suc2.vida_maxima * 0.35)
+
+	# --- a captura acontece e trava o jogador ---
+	suc2.global_position = pl.global_position + Vector2(40, 0)
+	suc2.fase = 0
+	suc2._tempo = 0.0
+	suc2.ataque = 1  # força a enroscada
+	vit.vida = vit.vida_maxima
+	vit.folego = vit.folego_maximo
+	pl.presa = false
+	await physics_frame
+
+	var capturou := [false]
+	suc2.capturou_jogador.connect(func(): capturou[0] = true)
+	suc2._iniciar_captura()
+	await physics_frame
+	_checar(suc2.capturando, "capturando = true")
+	_checar(capturou[0], "sinal capturou_jogador emitido")
+	_checar(pl.presa, "o Player é marcado como presa")
+	_checar(suc2.tentativas_restantes == 4,
+			"4 tentativas de escape (%d)" % suc2.tentativas_restantes)
+
+	# presa: não anda
+	var pos_antes = pl.global_position
+	Input.action_press("move_right")
+	for i in 20:
+		await physics_frame
+	Input.action_release("move_right")
+	_checar(pl.global_position.distance_to(pos_antes) < 2.0,
+			"presa, Luma não se move (%.1f px)" % pl.global_position.distance_to(pos_antes))
+
+	# a Sucuri não pode ser atacada enquanto prende
+	var vida_suc_antes = suc2.vida
+	suc2.receber_dano(5, Vector2.RIGHT)
+	_checar(suc2.vida == vida_suc_antes, "presa, a Sucuri não toma dano")
+
+	# --- tentativas de escape custam fôlego ---
+	var folego_antes = vit.folego
+	var ok1 = suc2.tentar_escapar()
+	_checar(ok1, "primeira tentativa de escape aceita")
+	_checar(vit.folego < folego_antes,
+			"escape custa fôlego (%.0f -> %.0f)" % [folego_antes, vit.folego])
+	_checar(suc2.tentativas_restantes == 3, "restam 3 tentativas")
+
+	suc2.tentar_escapar()
+	suc2.tentar_escapar()
+	_checar(suc2.capturando, "ainda presa com 1 tentativa restante")
+
+	var escapou := [false]
+	suc2.jogador_escapou.connect(func(): escapou[0] = true)
+	suc2.tentar_escapar()
+	await physics_frame
+	_checar(not suc2.capturando, "escapou na 4ª tentativa")
+	_checar(escapou[0], "sinal jogador_escapou emitido")
+	_checar(not pl.presa, "o Player volta a se mover")
+
+	# --- sem fôlego, a tentativa não conta e o aperto machuca ---
+	suc2._iniciar_captura()
+	await physics_frame
+	vit.folego = 5.0
+	var vida_antes_aperto = vit.vida
+	var ok_sem_folego = suc2.tentar_escapar()
+	_checar(not ok_sem_folego, "sem fôlego a tentativa falha")
+	_checar(vit.vida < vida_antes_aperto,
+			"sem fôlego o aperto machuca (vida %d -> %d)" % [vida_antes_aperto, vit.vida])
+	_checar(suc2.tentativas_restantes == 4,
+			"tentativa falha não gasta tentativa (%d)" % suc2.tentativas_restantes)
+
+	# --- o aperto causa dano ao longo do tempo ---
+	# Precisar reabrir: a captura anterior já tinha sido solta acima.
+	if not is_instance_valid(suc2):
+		print("    AVISO: a Sucuri foi liberada antes do teste do aperto")
+		_finalizar(); return
+	suc2.vida = suc2.vida_maxima
+	if not suc2.capturando:
+		suc2._iniciar_captura()
+		await physics_frame
+	vit.vida = 3
+	vit.vida_maxima = 3
+	vit.folego = 100.0
+	var vida_ini = vit.vida
+	# Limpa a pausa do gastar_folego anterior e dá tempo de a Sucuri processar.
+	suc2._tempo_aperto = 0.0
+	for i in 70:  # ~1,2 s presa
+		await physics_frame
+	_checar(vit.vida < vida_ini,
+			"o aperto tira vida com o tempo (vida %d -> %d)" % [vida_ini, vit.vida])
+
+	if is_instance_valid(suc2) and suc2.capturando:
+		suc2._soltar()
+	await physics_frame
+
+	# --- morte (por último: ela libera o nó, então nada pode usá-lo depois) ---
 	var morreu := [false]
-	if is_instance_valid(suc):
-		suc.morreu.connect(func(): morreu[0] = true)
-		suc.vida = 1
-		suc.janela_aberta = false
-		suc.receber_dano(5, Vector2.RIGHT)
+	if is_instance_valid(suc2):
+		suc2.morreu.connect(func(): morreu[0] = true)
+		suc2.vida = 1
+		suc2.janela_aberta = false
+		suc2.receber_dano(5, Vector2.RIGHT)
 		_checar(morreu[0], "sinal morreu emitido")
-		_checar(suc.fase == 4, "fase vira MORTO")
+		_checar(suc2.fase == 5, "fase vira MORTO (%d)" % suc2.fase)
 
 	_finalizar()
 

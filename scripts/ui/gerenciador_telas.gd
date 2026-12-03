@@ -1,0 +1,211 @@
+extends Node
+## Gerenciador de telas (E09)
+##
+## Implementa a matriz de transições da seção 4.7 do TDE1, literalmente:
+##
+##   Abertura     -> Espaço 3x ou Esc     -> Menu
+##   Menu         -> "Jogar"              -> Gameplay
+##   Menu         -> "Habilidades"        -> Painel
+##   Gameplay     -> Tab                  -> Painel (pausa o motor)
+##   Painel       -> Tab / Esc / Fechar   -> Gameplay (descongela)
+##   Gameplay     -> vida de Luma = 0     -> Derrota
+##   Derrota      -> "Tentar Novamente"   -> Gameplay (último checkpoint)
+##   Gameplay     -> Colosso derrotado    -> Vitória
+##   Vitória      -> "Menu"               -> Menu
+##
+## Por que um nó e não troca de cena: a matriz tem transições que voltam ao
+## MESMO estado (pausa do painel, "tentar novamente"). Trocar de cena recriaria
+## o nível inteiro e perderia o estado — exatamente o que "restaura a partir do
+## último checkpoint" quer evitar. Aqui o jogo vive sob um contêiner que é
+## pausado, mostrado ou escondido.
+
+signal tela_trocada(nome: String)
+
+const TELA_ABERTURA := "abertura"
+const TELA_MENU := "menu"
+const TELA_GAMEPLAY := "gameplay"
+const TELA_PAINEL := "painel"
+const TELA_DERROTA := "derrota"
+const TELA_VITORIA := "vitoria"
+
+## Quantas vezes o jogador precisa apertar espaço na abertura (seção 4.1).
+const QUADROS_ABERTURA := 3
+
+var tela_atual: String = TELA_ABERTURA
+var quadro_abertura: int = 0
+## Último ponto seguro. A derrota devolve Luma para aqui (seção 4.7).
+var checkpoint: Vector2 = Vector2(320, 260)
+var abertura_ja_vista: bool = false
+
+var _jogo: Node2D
+var _camada_ui: CanvasLayer
+var _tempo_tela: float = 0.0
+
+@onready var _raiz: Node = get_parent()
+
+
+func _ready() -> void:
+	# PROCESS_MODE_ALWAYS é obrigatório: nas telas de painel/derrota/vitória
+	# o motor é pausado, e um nó pausável deixaria de ler o input — o jogador
+	# ficaria preso na tela sem poder sair.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+	_jogo = _raiz.get_node_or_null("Jogo")
+	_camada_ui = _raiz.get_node_or_null("UI")
+
+	# vida zero em qualquer momento é derrota (linha da matriz)
+	var pl := _achar("Player")
+	if pl:
+		var vitais := pl.get_node_or_null("Vitals")
+		if vitais and vitais.has_signal("morreu"):
+			vitais.morreu.connect(_ao_morrer)
+
+	ir_para(TELA_ABERTURA)
+
+
+func _achar(nome: String) -> Node:
+	if _jogo and _jogo.has_node(nome):
+		return _jogo.get_node(nome)
+	return _raiz.get_node_or_null(nome)
+
+
+func _process(delta: float) -> void:
+	_tempo_tela += delta
+
+	match tela_atual:
+		TELA_ABERTURA:
+			if Input.is_action_just_pressed("ui_accept"):
+				_avancar_abertura()
+			elif Input.is_action_just_pressed("ui_cancel"):
+				_pular_abertura()
+		TELA_MENU:
+			# Espaço ou Enter inicia. Setas mudam a opção.
+			if Input.is_action_just_pressed("interact"):
+				acao_menu("jogar")
+			elif Input.is_action_just_pressed("ui_accept"):
+				acao_menu("jogar")
+			elif Input.is_action_just_pressed("toggle_skills"):
+				acao_menu("habilidades")
+		TELA_GAMEPLAY:
+			if Input.is_action_just_pressed("toggle_skills"):
+				ir_para(TELA_PAINEL)
+		TELA_PAINEL:
+			if (Input.is_action_just_pressed("toggle_skills")
+					or Input.is_action_just_pressed("ui_cancel")):
+				ir_para(TELA_GAMEPLAY)
+		TELA_DERROTA:
+			if Input.is_action_just_pressed("ui_accept"):
+				acao_derrota("tentar")
+			elif Input.is_action_just_pressed("ui_cancel"):
+				acao_derrota("menu")
+		TELA_VITORIA:
+			if Input.is_action_just_pressed("ui_accept"):
+				acao_vitoria("menu")
+
+
+# ------------------------------------------------------------ transições
+
+## Avança um quadro da abertura — chamável pelo teste e por qualquer botão.
+func avancar_abertura() -> void:
+	_avancar_abertura()
+
+
+func abrir_painel() -> void:
+	if tela_atual == TELA_GAMEPLAY or tela_atual == TELA_MENU:
+		ir_para(TELA_PAINEL)
+
+
+func fechar_painel() -> void:
+	if tela_atual == TELA_PAINEL:
+		ir_para(TELA_GAMEPLAY)
+
+
+func ir_para(nova: String) -> void:
+	tela_atual = nova
+	_tempo_tela = 0.0
+	_aplicar_estado()
+	tela_trocada.emit(nova)
+
+
+func _aplicar_estado() -> void:
+	# O motor pausa no painel e nas telas de resultado: é o que o documento
+	# pede ("pausa árvore de nós", "desativa processamento de input").
+	var pausar := tela_atual in [TELA_PAINEL, TELA_DERROTA, TELA_VITORIA]
+	# Pausa só o conteúdo do jogo. get_tree().paused = true congelaria a
+	# própria UI e o gerenciador, e o jogador não conseguiria sair da tela.
+	if _jogo:
+		_jogo.process_mode = (Node.PROCESS_MODE_DISABLED if pausar
+				else Node.PROCESS_MODE_INHERIT)
+
+	if _jogo:
+		_jogo.visible = tela_atual in [TELA_GAMEPLAY, TELA_PAINEL, TELA_DERROTA, TELA_VITORIA]
+
+	if _camada_ui and _camada_ui.has_method("mostrar_tela"):
+		_camada_ui.mostrar_tela(tela_atual)
+
+
+func _avancar_abertura() -> void:
+	quadro_abertura += 1
+	if quadro_abertura >= QUADROS_ABERTURA:
+		_pular_abertura()
+	elif _camada_ui and _camada_ui.has_method("quadro_abertura"):
+		_camada_ui.quadro_abertura(quadro_abertura)
+
+
+func _pular_abertura() -> void:
+	abertura_ja_vista = true
+	ir_para(TELA_MENU)
+
+
+# ------------------------------------------------------------ ações
+
+func acao_menu(qual: String) -> void:
+	match qual:
+		"jogar":
+			_iniciar_jogo()
+		"habilidades":
+			ir_para(TELA_PAINEL)
+
+
+func _iniciar_jogo() -> void:
+	var pl := _achar("Player")
+	if pl and checkpoint != Vector2.ZERO:
+		pl.global_position = checkpoint
+	# garante vida e fôlego cheios ao entrar
+	if pl:
+		var vitais := pl.get_node_or_null("Vitals")
+		if vitais:
+			vitais.vida = vitais.vida_maxima
+			vitais.folego = vitais.folego_maximo
+			vitais.emitir_tudo()
+			if "presa" in pl:
+				pl.presa = false
+	ir_para(TELA_GAMEPLAY)
+
+
+func acao_derrota(qual: String) -> void:
+	match qual:
+		"tentar":
+			_iniciar_jogo()
+		"menu":
+			ir_para(TELA_MENU)
+
+
+func acao_vitoria(qual: String) -> void:
+	if qual == "menu":
+		ir_para(TELA_MENU)
+
+
+func _ao_morrer() -> void:
+	if tela_atual == TELA_GAMEPLAY:
+		ir_para(TELA_DERROTA)
+
+
+## Chamado quando o chefe final cai (seção 4.7: "Derrota do Colosso").
+func vencer() -> void:
+	if tela_atual == TELA_GAMEPLAY:
+		ir_para(TELA_VITORIA)
+
+
+func definir_checkpoint(posicao: Vector2) -> void:
+	checkpoint = posicao

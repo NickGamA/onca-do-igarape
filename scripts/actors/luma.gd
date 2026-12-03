@@ -31,16 +31,51 @@ var direcao_olhar: Vector2 = Vector2.DOWN
 @onready var _combate: Node2D = $Combate
 @onready var _natacao: Node = $Natacao
 
+## Quando presa pela Sucuri, o movimento é travado e a esquiva vira tentativa
+## de escapar. O sinal vem do chefe; o Player não conhece a classe do chefe.
+var presa: bool = false
+var _chefe_presa: Node = null
+
 
 func _ready() -> void:
 	# O y-sort usa a posição Y do nó para decidir quem desenha na frente.
 	# Isso faz a onça passar por trás da árvore quando está acima dela.
 	y_sort_enabled = true
 	add_to_group("player")
+	_conectar_chefe()
 	_animar("idle", _ultima_direcao)
 
 
+## Escuta o chefe para saber quando está presa. Tolerante: se não houver
+## chefe na cena, não faz nada.
+func _conectar_chefe() -> void:
+	var chefe: Node = null
+	var lista := get_tree().get_nodes_in_group("chefe")
+	if not lista.is_empty():
+		chefe = lista[0]
+	else:
+		var p := get_parent()
+		if p:
+			chefe = p.get_node_or_null("Sucuri")
+	if chefe == null:
+		return
+
+	_chefe_presa = chefe
+	if chefe.has_signal("capturou_jogador"):
+		chefe.capturou_jogador.connect(func(): presa = true)
+	if chefe.has_signal("jogador_escapou"):
+		chefe.jogador_escapou.connect(func(): presa = false)
+
+
 func _physics_process(delta: float) -> void:
+	# Presa: não anda, não ataca — só pode tentar escapar com a esquiva.
+	if presa:
+		velocity = Vector2.ZERO
+		_animar("idle", _ultima_direcao)
+		if Input.is_action_just_pressed("dodge_roll") and _chefe_presa:
+			_chefe_presa.tentar_escapar()
+		return
+
 	# Durante um ataque ou esquiva, quem manda no movimento é o Combate.
 	# Sem isso, o jogador poderia andar livremente enquanto golpeia — e o
 	# "avanço" do golpe, que é o que dá peso ao ataque, seria anulado.

@@ -11,7 +11,7 @@ config_version=5
 
 config/name="Onça do Igarapé"
 config/description="Aventura de ação e exploração 2D top-down na várzea amazônica."
-run/main_scene="res://scenes/main.tscn"
+run/main_scene="res://scenes/root.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [debug]
