@@ -83,6 +83,17 @@ func receber_dano(quantidade: int = 1, invulneravel: bool = false) -> void:
 		morreu.emit()
 
 
+## Dano que ignora invencibilidade. Usado pelo aperto da captura: presa, o
+## i-frame da esquiva não deve deixar o jogador imune enquanto a Sucuri aperta.
+func forcar_dano(quantidade: int = 1) -> void:
+	if vida <= 0:
+		return
+	vida = maxi(vida - quantidade, 0)
+	vida_alterada.emit(vida, vida_maxima)
+	if vida == 0:
+		morreu.emit()
+
+
 func curar(quantidade: int = 1) -> void:
 	vida = mini(vida + quantidade, vida_maxima)
 	vida_alterada.emit(vida, vida_maxima)

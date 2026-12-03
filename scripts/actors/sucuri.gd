@@ -59,12 +59,21 @@ const VEL_BOTE := 340.0
 const VEL_ENROSCADA := 400.0
 const VEL_OBSERVACAO := 26.0
 const ALCANCE_BOTE := 210.0
-const ALCANCE_ENROSCADA := 190.0
+const ALCANCE_ENROSCADA := 230.0
 
 ## Captura: o que transforma o "hit kill" em desafio com saída.
-const TENTATIVAS_ESCAPE := 4
-const FOLEGO_POR_ESCAPE := 20.0
-const INTERVALO_APERTO := 1.0
+## Balanceamento da captura.
+##
+## A primeira versão era morte garantida: 4 tentativas x 20 de fôlego = 80,
+## mas cada tentativa reiniciava a pausa de recuperação, e o aperto matava
+## antes de o fôlego voltar. Na prática, "hit kill" mesmo — só que lento.
+##
+## Agora: 3 tentativas x 12 de fôlego = 36, com 1,2 s entre tentativas, o que
+## dá tempo de a barra subir. O aperto causa 1 de dano a cada 1,6 s, então a
+## captura dura no máximo ~3,5 s e tira 2 de vida de quem não reage.
+const TENTATIVAS_ESCAPE := 3
+const FOLEGO_POR_ESCAPE := 12.0
+const INTERVALO_APERTO := 1.6
 const DANO_APERTAR := 1
 const T_RECUPERACAO_POS_CAPTURA := 2.5
 
@@ -91,6 +100,9 @@ var _piscar: float = 0.0
 var _ondulacao: float = 0.0
 var _tempo_aperto: float = 0.0
 var _semente: int = 1234567
+## Impede que o mesmo bote cause dano mais de uma vez.
+var _ja_acertou_bote: bool = false
+var _turnos_abaixo_40: int = 0
 var janela_aberta: bool = false
 
 
@@ -120,6 +132,8 @@ func _achar_jogador() -> Node2D:
 func _physics_process(delta: float) -> void:
 	if fase == Fase.MORTO:
 		return
+	if _jogador == null:
+		_jogador = _achar_jogador()
 
 	if _piscar > 0.0:
 		_piscar = maxf(_piscar - delta, 0.0)
@@ -176,9 +190,13 @@ func _entrar_telegrafia() -> void:
 
 	ataque = Ataque.BOTE
 	if enroscada_disponivel():
-		# Gerador próprio, com semente: o teste precisa ser determinístico.
-		_semente = (_semente * 1103515245 + 12345) & 0x7FFFFFFF
-		if float(_semente % 1000) / 1000.0 < CHANCE_ENROSCADA:
+		# Alterna a cada 2 avisos abaixo de 40%. Antes era sorteio com
+		# semente, e o efeito prático era a Helen nunca ver a enroscada:
+		# o jogador não pode "descobrir" uma mecânica que depende de sorte.
+		# A cada 2 ciclos, um é enroscada — previsível o bastante para
+		# aprender, irregular o bastante para não decorar.
+		_turnos_abaixo_40 += 1
+		if _turnos_abaixo_40 % 2 == 1:
 			ataque = Ataque.ENROSCADA
 
 	fase_alterada.emit(NOME_FASE[fase])
@@ -190,6 +208,7 @@ func _fase_telegrafia() -> void:
 	if _tempo >= T_TELEGRAFIA:
 		_tempo = 0.0
 		_origem_bote = global_position
+		_ja_acertou_bote = false
 		fase = Fase.ENROSCADA if ataque == Ataque.ENROSCADA else Fase.BOTE
 		fase_alterada.emit(NOME_FASE[fase])
 		bote_iniciado.emit(_direcao_bote)
@@ -199,11 +218,16 @@ func _fase_bote(_delta: float) -> void:
 	velocity = _direcao_bote * VEL_BOTE
 	var percorrido := global_position.distance_to(_origem_bote)
 
-	if _jogador and global_position.distance_to(_jogador.global_position) < 22.0:
+	# Um bote acerta UMA vez. Sem esta trava, o corpo parado sobre o jogador
+	# chamava receber_dano() a cada frame (3 frames = 3 de vida = morte), e
+	# era isso que parecia "hit kill" no bote.
+	if _jogador and not _ja_acertou_bote and global_position.distance_to(_jogador.global_position) < 24.0:
+		_ja_acertou_bote = true
 		var vitais := _jogador.get_node_or_null("Vitals")
 		if vitais and vitais.has_method("receber_dano"):
 			vitais.receber_dano(dano_bote)
-			_jogador.global_position += (global_position - _jogador.global_position).normalized() * 6.0
+			vitais.ficar_invencivel(0.6)
+			_jogador.global_position += (global_position - _jogador.global_position).normalized() * 14.0
 
 	if percorrido >= ALCANCE_BOTE or _tempo >= 1.2:
 		_abrir_janela(T_RECUPERACAO)
@@ -217,7 +241,7 @@ func _fase_avancando(_delta: float) -> void:
 	velocity = _direcao_bote * VEL_ENROSCADA
 	var percorrido := global_position.distance_to(_origem_bote)
 
-	if _jogador and global_position.distance_to(_jogador.global_position) < 26.0:
+	if _jogador and global_position.distance_to(_jogador.global_position) < 30.0:
 		_iniciar_captura()
 		return
 
@@ -249,6 +273,7 @@ func _fase_recuperacao() -> void:
 
 func _iniciar_captura() -> void:
 	capturando = true
+	_ja_acertou_bote = true
 	tentativas_restantes = TENTATIVAS_ESCAPE
 	_tempo_aperto = 0.0
 	velocity = Vector2.ZERO
@@ -264,8 +289,8 @@ func _fase_presa(delta: float) -> void:
 	while _tempo_aperto >= INTERVALO_APERTO:
 		_tempo_aperto -= INTERVALO_APERTO
 		var vitais := _jogador.get_node_or_null("Vitals") if _jogador else null
-		if vitais and vitais.has_method("receber_dano"):
-			vitais.receber_dano(DANO_APERTAR)
+		if vitais and vitais.has_method("forcar_dano"):
+			vitais.forcar_dano(DANO_APERTAR)
 
 
 ## Tentativa de escapar. Custa fôlego. Devolve true se contou.
@@ -276,10 +301,22 @@ func tentar_escapar() -> bool:
 	if vitais == null:
 		return false
 
-	if not vitais.gastar_folego(FOLEGO_POR_ESCAPE):
-		# sem fôlego, a tentativa falha e o aperto machuca na hora
-		vitais.receber_dano(DANO_APERTAR)
+	# O escape gasta com drenagem direta, e não com gastar_folego(): este
+	# ultimo abriria a pausa de 0,35 s e, repetido a cada tentativa, impedia
+	# a barra de voltar durante toda a captura.
+	if vitais.folego < FOLEGO_POR_ESCAPE:
+		# Sem fôlego a tentativa falha e o aperto aperta na hora. O dano é
+		# aplicado IGNORANDO invencibilidade: durante a captura o i-frame da
+		# esquiva não deve proteger, senão o jogador fica imune preso.
+		if vitais.has_method("forcar_dano"):
+			vitais.forcar_dano(DANO_APERTAR)
+		elif vitais.has_method("receber_dano"):
+			vitais.receber_dano(DANO_APERTAR)
+		_tempo_aperto = 0.0
 		return false
+
+	vitais.folego -= FOLEGO_POR_ESCAPE
+	vitais.folego_alterado.emit(vitais.folego, vitais.folego_maximo)
 
 	tentativas_restantes -= 1
 	if tentativas_restantes <= 0:

@@ -117,7 +117,14 @@ func _init() -> void:
 	var filtro = ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter")
 	_checar(filtro == 0, "filtro Nearest (obtido %s)" % filtro)
 	var stretch = ProjectSettings.get_setting("display/window/stretch/mode")
-	_checar(stretch == "viewport", "stretch mode viewport (obtido %s)" % stretch)
+	# MUDOU NA E09: "viewport" -> "canvas_items". Com viewport, a UI é
+	# rasterizada em 640x360 e ampliada, e o TEXTO sai borrado no menu. Com
+	# canvas_items a UI desenha na resolução real (texto nítido) e o snap 2D
+	# mantém os sprites em pixel inteiro. A resolução lógica segue 640x360.
+	_checar(stretch == "canvas_items",
+			"stretch mode canvas_items para texto nítido (obtido %s)" % stretch)
+	_checar(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel") == true,
+			"snap 2D ligado (sprites em pixel inteiro)")
 
 	_finalizar()
 

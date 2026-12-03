@@ -63,6 +63,65 @@ func _ready() -> void:
 	ir_para(TELA_ABERTURA)
 
 
+func _clique() -> bool:
+	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+
+
+func _aplicar_hover(indice: int) -> void:
+	match tela_atual:
+		TELA_MENU:
+			_camada_ui.opcao_menu = indice
+		TELA_DERROTA:
+			_camada_ui.opcao_derrota = indice
+		TELA_VITORIA:
+			_camada_ui.opcao_vitoria = indice
+
+
+## Confirma a opção indicada, conforme a tela atual.
+func _confirmar(indice: int) -> void:
+	match tela_atual:
+		TELA_MENU:
+			acao_menu("jogar" if indice == 0 else "habilidades")
+		TELA_DERROTA:
+			acao_derrota("tentar" if indice == 0 else "menu")
+		TELA_VITORIA:
+			acao_vitoria("menu")
+
+
+## Navegação por teclado: W/S e setas verticais andam pela lista.
+func _navegar_vertical(_propriedade: String, _total: int) -> void:
+	if Input.is_action_just_pressed("move_up"):
+		mover_selecao(-1)
+	elif Input.is_action_just_pressed("move_down"):
+		mover_selecao(1)
+
+
+## Move a seleção uma casa para baixo (ou para cima), de forma circular.
+func mover_selecao(direcao: int) -> void:
+	if _camada_ui == null:
+		return
+	var prop := ""
+	var total := 2
+	match tela_atual:
+		TELA_MENU:
+			prop = "opcao_menu"
+		TELA_DERROTA:
+			prop = "opcao_derrota"
+		TELA_VITORIA:
+			return  # só tem um botão
+		_:
+			return
+	var atual: int = _camada_ui.get(prop)
+	_camada_ui.set(prop, (atual + direcao + total) % total)
+
+
+func _navegar_menu() -> void:
+	if Input.is_action_just_pressed("move_up"):
+		mover_selecao(-1)
+	elif Input.is_action_just_pressed("move_down"):
+		mover_selecao(1)
+
+
 func _achar(nome: String) -> Node:
 	if _jogo and _jogo.has_node(nome):
 		return _jogo.get_node(nome)
@@ -72,6 +131,17 @@ func _achar(nome: String) -> Node:
 func _process(delta: float) -> void:
 	_tempo_tela += delta
 
+	# MOUSE: passar por cima seleciona, clicar confirma. Fica fora do match
+	# porque vale em qualquer tela com menu.
+	if _camada_ui and _camada_ui.has_method("opcao_no_ponto"):
+		var ponto := _camada_ui.get_viewport().get_mouse_position()
+		var sob: int = _camada_ui.opcao_no_ponto(ponto)
+		if sob >= 0:
+			_aplicar_hover(sob)
+			if Input.is_action_just_pressed("ui_accept") or _clique():
+				_confirmar(sob)
+				return
+
 	match tela_atual:
 		TELA_ABERTURA:
 			if Input.is_action_just_pressed("ui_accept"):
@@ -79,11 +149,9 @@ func _process(delta: float) -> void:
 			elif Input.is_action_just_pressed("ui_cancel"):
 				_pular_abertura()
 		TELA_MENU:
-			# Espaço ou Enter inicia. Setas mudam a opção.
-			if Input.is_action_just_pressed("interact"):
-				acao_menu("jogar")
-			elif Input.is_action_just_pressed("ui_accept"):
-				acao_menu("jogar")
+			_navegar_menu()
+			if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("interact"):
+				acao_menu("jogar" if _camada_ui.opcao_menu == 0 else "habilidades")
 			elif Input.is_action_just_pressed("toggle_skills"):
 				acao_menu("habilidades")
 		TELA_GAMEPLAY:
@@ -94,12 +162,14 @@ func _process(delta: float) -> void:
 					or Input.is_action_just_pressed("ui_cancel")):
 				ir_para(TELA_GAMEPLAY)
 		TELA_DERROTA:
-			if Input.is_action_just_pressed("ui_accept"):
-				acao_derrota("tentar")
+			_navegar_vertical("opcao_derrota", 2)
+			if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("interact"):
+				acao_derrota("tentar" if _camada_ui.opcao_derrota == 0 else "menu")
 			elif Input.is_action_just_pressed("ui_cancel"):
 				acao_derrota("menu")
 		TELA_VITORIA:
-			if Input.is_action_just_pressed("ui_accept"):
+			if (Input.is_action_just_pressed("ui_accept")
+					or Input.is_action_just_pressed("interact")):
 				acao_vitoria("menu")
 
 

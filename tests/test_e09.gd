@@ -139,6 +139,41 @@ func _init() -> void:
 			bloqueadas += 1
 	_checar(bloqueadas == 1, "1 habilidade bloqueada, como o TDE1 (%d)" % bloqueadas)
 
+	# --- navegação por teclado (W/S e setas) e mouse ---
+	print("\n  --- navegação das telas ---")
+	ger.ir_para("menu")
+	await process_frame
+	_checar(ui.opcao_menu == 0, "menu inicia na opção 0 (JOGAR)")
+
+	ger.mover_selecao(1)
+	await process_frame
+	_checar(ui.opcao_menu == 1, "W/S e setas movem a seleção (0 -> 1)")
+
+	ger.mover_selecao(1)
+	await process_frame
+	_checar(ui.opcao_menu == 0, "a seleção volta ao início (circular)")
+
+	# mouse: ponto sobre o botão JOGAR
+	var ponto_jogar := Vector2(320, 360 * 0.52)
+	_checar(ui.opcao_no_ponto(ponto_jogar) == 0, "mouse sobre JOGAR detecta opção 0")
+	_checar(ui.opcao_no_ponto(Vector2(10, 10)) == -1, "fora dos botões devolve -1")
+
+	ger._aplicar_hover(1)
+	_checar(ui.opcao_menu == 1, "mouse sob HABILIDADES seleciona opção 1")
+
+	# derrota: navegação e mouse
+	ger.ir_para("derrota")
+	await process_frame
+	_checar(ui.opcao_derrota == 0, "derrota inicia em TENTAR NOVAMENTE")
+	ger.mover_selecao(1)
+	await process_frame
+	_checar(ui.opcao_derrota == 1, "seleção muda para MENU")
+	var ponto_derrota := Vector2(320, 360 * 0.60)
+	_checar(ui.opcao_no_ponto(ponto_derrota) == 0, "mouse sobre TENTAR NOVAMENTE")
+
+	ger.ir_para("gameplay")
+	await process_frame
+
 	_finalizar()
 
 

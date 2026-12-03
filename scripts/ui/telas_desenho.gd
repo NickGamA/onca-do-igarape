@@ -17,6 +17,10 @@ var quadro: int = 0
 var tempo: float = 0.0
 var brilho: float = 0.5
 var habilidades: Array = []
+## Opção selecionada em cada tela (teclado, setas ou mouse).
+var opcao_menu: int = 0
+var opcao_derrota: int = 0
+var opcao_vitoria: int = 0
 
 
 func _ready() -> void:
@@ -47,6 +51,32 @@ func _texto(centro: Vector2, s: String, tam: int, cor: Color,
 	var largura := size.x if alinhamento == HORIZONTAL_ALIGNMENT_CENTER else 260.0
 	var x := centro.x - largura * 0.5 if alinhamento == HORIZONTAL_ALIGNMENT_CENTER else centro.x
 	draw_string(_fonte(), Vector2(x, centro.y), s, alinhamento, largura, tam, cor)
+
+
+## Botão com estado de seleção. O selecionado ganha fundo âmbar, borda forte e
+## o marcador à esquerda; o outro fica só contornado. A diferença é de FORMA,
+## não só de cor (exigência de acessibilidade da seção 3.4).
+func _desenhar_botao(rotulo: String, y: float, selecionado: bool,
+		largura: float, cor_destaque: Color = AMBAR) -> void:
+	var cx := size.x * 0.5
+	var caixa := Rect2(cx - largura * 0.5, y - 12, largura, 24)
+
+	if selecionado:
+		draw_rect(caixa, cor_destaque, true)
+		draw_rect(caixa, Color(MARFIM, 0.9), false, 1.0)
+		_texto(Vector2(cx, y + 5), rotulo, 12, NOITE)
+		# marcador: dois triângulos, apontando para dentro
+		var mx := cx - largura * 0.5 - 10
+		for k in 2:
+			var o := float(k) * 5.0 + sin(tempo * 4.0) * 1.5
+			draw_colored_polygon(PackedVector2Array([
+				Vector2(mx - o, y - 5), Vector2(mx - o + 5, y),
+				Vector2(mx - o, y + 5),
+			]), Color(cor_destaque, 1.0 - float(k) * 0.45))
+	else:
+		draw_rect(caixa, Color(NOITE, 0.55), true)
+		draw_rect(caixa, Color(cor_destaque, 0.35), false, 1.0)
+		_texto(Vector2(cx, y + 5), rotulo, 12, Color(MARFIM, 0.7))
 
 
 func _ceu(col: Color) -> void:
@@ -153,21 +183,10 @@ func _desenhar_menu() -> void:
 	_texto(Vector2(size.x * 0.5, size.y * 0.22 + 18), "uma jornada na várzea alagada", 10, Color(MARFIM, 0.65))
 
 	# botões da seção 4.2
-	var opcoes := [["JOGAR", true], ["HABILIDADES", false]]
+	var opcoes := ["JOGAR", "HABILIDADES"]
 	var y := size.y * 0.52
 	for i in opcoes.size():
-		var ativo: bool = opcoes[i][1]
-		var cx := size.x * 0.5
-		var largura := 150.0
-		draw_rect(Rect2(cx - largura * 0.5, y - 11, largura, 22), Color(NOITE, 0.85), true)
-		draw_rect(Rect2(cx - largura * 0.5, y - 11, largura, 22),
-				AMBAR if i == 0 else Color(AMBAR, 0.35), false, 1.0)
-		_texto(Vector2(cx, y + 4), opcoes[i][0], 12,
-				MARFIM if i == 0 else Color(MARFIM, 0.65))
-		if i == 0:
-			# marcador do item ativo
-			draw_line(Vector2(cx - largura * 0.5 - 14, y), Vector2(cx - largura * 0.5 - 4, y),
-					Color(AMBAR, brilho), 2.0, true)
+		_desenhar_botao(opcoes[i], y, i == opcao_menu, 156.0)
 		y += 28.0
 
 	_texto(Vector2(size.x * 0.5, size.y - 18),
@@ -233,12 +252,8 @@ func _desenhar_derrota() -> void:
 
 	var y := size.y * 0.60
 	for i in 2:
-		var texto := "TENTAR NOVAMENTE" if i == 0 else "MENU"
-		var cx := size.x * 0.5
-		draw_rect(Rect2(cx - 78, y - 11, 156, 22), Color(NOITE, 0.9), true)
-		draw_rect(Rect2(cx - 78, y - 11, 156, 22),
-				CORAL if i == 0 else Color(MARFIM, 0.3), false, 1.0)
-		_texto(Vector2(cx, y + 4), texto, 11, MARFIM if i == 0 else Color(MARFIM, 0.65))
+		_desenhar_botao("TENTAR NOVAMENTE" if i == 0 else "MENU", y,
+				i == opcao_derrota, 164.0, CORAL)
 		y += 28.0
 
 	_texto(Vector2(size.x * 0.5, size.y - 18),
@@ -274,10 +289,6 @@ func _desenhar_vitoria() -> void:
 	_texto(Vector2(size.x * 0.5, size.y * 0.24 + 22),
 			"O Colosso do Remanso recuou. A várzea respira.", 10, Color(MARFIM, 0.85))
 
-	var cx := size.x * 0.5
-	var y := size.y * 0.46
-	draw_rect(Rect2(cx - 70, y - 11, 140, 22), Color(NOITE, 0.85), true)
-	draw_rect(Rect2(cx - 70, y - 11, 140, 22), AMBAR, false, 1.0)
-	_texto(Vector2(cx, y + 4), "MENU", 11, MARFIM)
+	_desenhar_botao("MENU", size.y * 0.46, true, 148.0)
 
 	_texto(Vector2(size.x * 0.5, size.y - 18), "ESPAÇO  voltar ao menu", 9, Color(MARFIM, 0.6))

@@ -186,8 +186,8 @@ func _init() -> void:
 	_checar(suc2.capturando, "capturando = true")
 	_checar(capturou[0], "sinal capturou_jogador emitido")
 	_checar(pl.presa, "o Player é marcado como presa")
-	_checar(suc2.tentativas_restantes == 4,
-			"4 tentativas de escape (%d)" % suc2.tentativas_restantes)
+	_checar(suc2.tentativas_restantes == 3,
+			"3 tentativas de escape (%d)" % suc2.tentativas_restantes)
 
 	# presa: não anda
 	var pos_antes = pl.global_position
@@ -209,9 +209,8 @@ func _init() -> void:
 	_checar(ok1, "primeira tentativa de escape aceita")
 	_checar(vit.folego < folego_antes,
 			"escape custa fôlego (%.0f -> %.0f)" % [folego_antes, vit.folego])
-	_checar(suc2.tentativas_restantes == 3, "restam 3 tentativas")
+	_checar(suc2.tentativas_restantes == 2, "restam 2 tentativas")
 
-	suc2.tentar_escapar()
 	suc2.tentar_escapar()
 	_checar(suc2.capturando, "ainda presa com 1 tentativa restante")
 
@@ -219,7 +218,7 @@ func _init() -> void:
 	suc2.jogador_escapou.connect(func(): escapou[0] = true)
 	suc2.tentar_escapar()
 	await physics_frame
-	_checar(not suc2.capturando, "escapou na 4ª tentativa")
+	_checar(not suc2.capturando, "escapou na 3ª tentativa")
 	_checar(escapou[0], "sinal jogador_escapou emitido")
 	_checar(not pl.presa, "o Player volta a se mover")
 
@@ -229,10 +228,11 @@ func _init() -> void:
 	vit.folego = 5.0
 	var vida_antes_aperto = vit.vida
 	var ok_sem_folego = suc2.tentar_escapar()
+	await physics_frame
 	_checar(not ok_sem_folego, "sem fôlego a tentativa falha")
 	_checar(vit.vida < vida_antes_aperto,
 			"sem fôlego o aperto machuca (vida %d -> %d)" % [vida_antes_aperto, vit.vida])
-	_checar(suc2.tentativas_restantes == 4,
+	_checar(suc2.tentativas_restantes == 3,
 			"tentativa falha não gasta tentativa (%d)" % suc2.tentativas_restantes)
 
 	# --- o aperto causa dano ao longo do tempo ---
@@ -250,7 +250,7 @@ func _init() -> void:
 	var vida_ini = vit.vida
 	# Limpa a pausa do gastar_folego anterior e dá tempo de a Sucuri processar.
 	suc2._tempo_aperto = 0.0
-	for i in 70:  # ~1,2 s presa
+	for i in 130:  # ~2,2 s presa (o aperto vem a cada 1,6 s)
 		await physics_frame
 	_checar(vit.vida < vida_ini,
 			"o aperto tira vida com o tempo (vida %d -> %d)" % [vida_ini, vit.vida])

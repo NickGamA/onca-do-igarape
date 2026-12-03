@@ -19,6 +19,10 @@ const CORAL := Color("#F87863")
 
 var tela: String = "abertura"
 var quadro: int = 0
+## Opção selecionada em cada tela com menu (mouse/WASD/setas).
+var opcao_menu: int = 0
+var opcao_derrota: int = 0
+var opcao_vitoria: int = 0
 var _tempo: float = 0.0
 var _brilho: float = 0.0
 
@@ -62,16 +66,47 @@ func _sincronizar() -> void:
 		d.tempo = _tempo
 		d.brilho = _brilho
 		d.habilidades = habilidades
+		d.opcao_menu = opcao_menu
+		d.opcao_derrota = opcao_derrota
+		d.opcao_vitoria = opcao_vitoria
 		d.queue_redraw()
 
 
 func mostrar_tela(nome: String) -> void:
 	tela = nome
 	quadro = 0
+	opcao_menu = 0
+	opcao_derrota = 0
+	opcao_vitoria = 0
 
 
 func quadro_abertura(n: int) -> void:
 	quadro = n
+
+
+## Mouse: devolve quais botões estão sob o cursor e em que opção.
+func opcao_no_ponto(ponto: Vector2) -> int:
+	var r := Rect2()
+	var y := 0.0
+	if tela == "menu":
+		y = 360.0 * 0.52
+		for i in 2:
+			r = Rect2(640.0 * 0.5 - 78, y - 13, 156, 26)
+			if r.has_point(ponto):
+				return i
+			y += 28.0
+	elif tela == "derrota":
+		y = 360.0 * 0.60
+		for i in 2:
+			r = Rect2(640.0 * 0.5 - 82, y - 13, 164, 26)
+			if r.has_point(ponto):
+				return i
+			y += 28.0
+	elif tela == "vitoria":
+		r = Rect2(640.0 * 0.5 - 74, 360.0 * 0.46 - 13, 148, 26)
+		if r.has_point(ponto):
+			return 0
+	return -1
 
 
 func marcar_desbloqueada(indice: int) -> void:

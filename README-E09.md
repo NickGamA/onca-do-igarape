@@ -100,3 +100,100 @@ máquina é que mostra o real.
 
 **E10 — Colosso do Remanso** (opcional no plano, você optou por fazer): chefe
 final em 3 fases. Depois, **E11 — Entrega** (export PC e build final).
+
+---
+
+# Correções pós-revisão (03/12, 17:41)
+
+Quatro problemas relatados pela Helen. Todos reproduzidos antes de corrigir.
+
+## 1. O bote dava hit kill
+
+**Sintoma:** um único bote tirava a vida inteira.
+
+**Causa:** o corpo da Sucuri ficava sobre o jogador por vários frames, e
+`receber_dano()` era chamado **a cada frame**. Medido: 3 frames = 3 de vida =
+morte. Não era um golpe letal, eram três golpes no mesmo segundo.
+
+**Correção:** a flag `_ja_acertou_bote` garante **um dano por bote**, mais
+0,6 s de invencibilidade e um empurrão de 14 px para separar os corpos.
+
+```
+antes:   frame 7 → 2, frame 8 → 1, frame 9 → 0 (morto)
+depois:  frame 7 → 2 (e para)
+```
+
+## 2. O agarrão nunca aparecia
+
+**Causa dupla:**
+- A escolha da enroscada dependia de sorteio com semente. Em uso real, o
+  jogador não "descobre" uma mecânica que depende de sorte.
+- O sorteio só acontecia se `_jogador` existisse, e ele era `null`.
+
+**Correção:** abaixo de 40%, a enroscada aparece **a cada 2 avisos**
+(determinístico, previsível o bastante para aprender e irregular o bastante
+para não decorar). Alcance subiu de 190 para 230 px.
+
+**E o balanceamento estava errado:** 4 tentativas × 20 de fôlego = 80, e cada
+tentativa reiniciava a pausa de recuperação — o aperto matava antes de a barra
+voltar. Na prática era "hit kill", só que lento. Agora são **3 tentativas × 12
+de fôlego = 36**, com 1,2 s entre tentativas, e o aperto causa 1 de dano a cada
+1,6 s. Quem não reage perde 2 de vida, não a luta inteira.
+
+## 3. A sentinela parou de perseguir
+
+**Causa:** ela ainda usava `get_tree().get_current_scene()`, que devolve
+**nulo** quando a cena é instanciada por um pai (`root.tscn`) ou por um teste.
+`_jogador` era `null` e ela nunca perseguia.
+
+**Correção:** mesma solução do chefe — sobe pela árvore procurando `Player` e
+cai no grupo `"player"`.
+
+**Este é o TERCEIRO lugar com o mesmo bug** (RastroSensorial na E04, Sucuri na
+E08, Sentinela agora). Ele só apareceu porque a E09 colocou o jogo dentro de
+`root.tscn`, mudando o resultado de `get_current_scene()`.
+
+## 4. Telas apagadas e borradas
+
+**Causa do borrado:** `window/stretch/mode="viewport"`. Nesse modo a UI é
+rasterizada em **640×360** e ampliada 2× para 1280×720 — sprite fica nítido,
+mas **texto vetorial vira borrão**.
+
+**Causa do apagado:** a tela de derrota escurecia a cena a 230/255 de alfa e o
+painel a 219/255. Quase opaco = sem contraste.
+
+**Correção:**
+- `stretch/mode = "canvas_items"` — a UI desenha na resolução real
+- `snap_2d_transforms_to_pixel` e `snap_2d_vertices_to_pixel` ligados, para os
+  sprites continuarem em pixel inteiro
+- derrota 205/255 e painel 200/255
+- botão selecionado agora é **âmbar sólido com texto escuro** e dois
+  triângulos animados; o não selecionado fica só contornado
+
+## Navegação das telas
+
+Antes só o Espaço funcionava. Agora:
+
+| Entrada | Ação |
+|---|---|
+| **W/S** e **setas ↑↓** | move a seleção (circular) |
+| **Espaço / Enter / clique** | confirma a opção selecionada |
+| **mouse sobre o botão** | seleciona |
+| **Tab** | abre o painel de habilidades |
+| **Esc** | volta / fecha |
+
+O botão selecionado muda de **forma** (fundo sólido + marcador), não só de cor,
+respeitando a nota de acessibilidade da seção 3.4.
+
+## Validação
+
+```
+test_e01.gd  20 · test_e02  27 · test_e03  17 · test_e04  17
+test_e05.gd  21 · test_e06  27 · test_e07  28 · test_e08  44
+test_e09.gd  43
+== TUDO VERDE ==  (244 verificações)
+```
+
+Novas verificações: navegação por teclado no menu e na derrota, detecção de
+mouse nos botões, e o `test_e01` agora confere o novo modo de stretch junto com
+o snap 2D.

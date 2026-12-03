@@ -47,7 +47,10 @@ func _ready() -> void:
 	add_to_group("inimigo")
 	vida = vida_maxima
 	_destino = ponto_b
-	_jogador = get_tree().get_current_scene().get_node_or_null("Player") if get_tree().get_current_scene() else null
+	# get_current_scene() devolve nulo quando a cena é instanciada por um nó
+	# pai (scenes/root.tscn) ou por um script de teste. Era por isso que a
+	# sentinela "parou de perseguir": ela nunca achava o jogador.
+	_jogador = _achar_jogador()
 
 
 func receber_dano(quantidade: int, direcao: Vector2 = Vector2.ZERO) -> void:
@@ -74,6 +77,20 @@ func _morrer() -> void:
 	var tween := create_tween()
 	tween.tween_property(self, "modulate:a", 0.0, 0.35)
 	tween.tween_callback(queue_free)
+
+
+## Sobe pela árvore procurando "Player" e, se não achar, usa o grupo.
+func _achar_jogador() -> Node2D:
+	var atual: Node = self
+	while atual != null:
+		var p := atual.get_node_or_null("Player")
+		if p is Node2D:
+			return p
+		atual = atual.get_parent()
+	var lista := get_tree().get_nodes_in_group("player")
+	if not lista.is_empty():
+		return lista[0] as Node2D
+	return null
 
 
 func _physics_process(delta: float) -> void:
