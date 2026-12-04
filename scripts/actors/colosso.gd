@@ -128,11 +128,15 @@ func _physics_process(delta: float) -> void:
 # ------------------------------------------------------------------ tempos
 
 func _tempo_telegrafia() -> float:
-	return T_TELEGRAFIA_FURIA if fase == Fase.TRES else T_TELEGRAFIA
+	if fase == Fase.TRES:
+		return T_TELEGRAFIA_FURIA
+	return T_TELEGRAFIA
 
 
 func _tempo_recuperacao() -> float:
-	return T_RECUPERACAO_FURIA if fase == Fase.TRES else T_RECUPERACAO
+	if fase == Fase.TRES:
+		return T_RECUPERACAO_FURIA
+	return T_RECUPERACAO
 
 
 # ------------------------------------------------------------------ fases
@@ -174,7 +178,10 @@ func _estado_observando(_delta: float) -> void:
 
 	# Encara o jogador e se aproxima devagar. Nunca fica parado.
 	_direcao = para.normalized()
-	velocity = para.normalized() * (58.0 if dist > 120.0 else 22.0)
+	var passo := 22.0
+	if dist > 120.0:
+		passo = 58.0
+	velocity = para.normalized() * passo
 
 	if _tempo < T_OBSERVACAO:
 		return
@@ -189,7 +196,12 @@ func _escolher_ataque(dist: float) -> void:
 		opcoes.append("varredura")
 		opcoes.append("submersao")
 	if dist < ALCANCE_MORDIDA + 20.0:
-		opcoes = ["mordida", "varredura"] if fase != Fase.UM else ["mordida"]
+		# Reescolha de perto: sem ternário aqui de propósito. Atribuir uma
+		# LISTA por ternário uma linha depois de um if foi o que travou a
+		# compilação na máquina da Helen.
+		opcoes = ["mordida"]
+		if fase != Fase.UM:
+			opcoes.append("varredura")
 
 	_semente = (_semente * 1103515245 + 12345) & 0x7FFFFFFF
 	ataque_atual = opcoes[_semente % opcoes.size()]
@@ -211,8 +223,12 @@ func _iniciar_execucao() -> void:
 		_tempo_submerso = 0.0
 		# reaparece perto do jogador, deslocado
 		if _jogador:
-			_submerso_alvo = _jogador.global_position + Vector2(
-					-40 if _semente % 2 == 0 else 40, 0)
+			# Mesmo motivo: ternário dentro de argumento de função, e ainda
+			# quebrado em duas linhas. Virou if explícito.
+			var desvio := 40.0
+			if _semente % 2 == 0:
+				desvio = -40.0
+			_submerso_alvo = _jogador.global_position + Vector2(desvio, 0)
 
 
 func _estado_executando(delta: float) -> void:
@@ -395,7 +411,9 @@ func _desenhar_corpo() -> void:
 	var corpo := _corpo()
 	var noite := Color("#101D24")
 	var ang: float = _direcao.angle()
-	var e: float = 1.0 + (0.12 if fase == Fase.TRES else 0.0)
+	var e: float = 1.0
+	if fase == Fase.TRES:
+		e = 1.12
 
 	# cauda: dois segmentos, o segundo mais fino
 	var cauda1: Vector2 = -_direcao * 46.0 * e

@@ -134,7 +134,7 @@ func _desenhar_abertura() -> void:
 
 	# indicador de avanço
 	_texto(Vector2(size.x * 0.5, size.y - 26),
-			"ESPAÇO  %d/3        ESC  pular" % [quadro + 1], 10, Color(MARFIM, brilho * 0.9))
+			"ENTER  %d/3        ESC  pular" % [quadro + 1], 10, Color(MARFIM, brilho * 0.9))
 
 
 ## Silhueta de onça de perfil, em formas simples. Serve de placeholder e de
@@ -190,7 +190,7 @@ func _desenhar_menu() -> void:
 		y += 28.0
 
 	_texto(Vector2(size.x * 0.5, size.y - 18),
-			"ESPAÇO  jogar        TAB  habilidades", 9, Color(MARFIM, 0.6))
+			"ENTER  jogar        TAB  habilidades", 9, Color(MARFIM, 0.6))
 
 
 # -------------------------------------------------------------- painel
@@ -260,12 +260,14 @@ func _desenhar_derrota() -> void:
 
 	var y := size.y * 0.60
 	for i in 2:
-		_desenhar_botao("TENTAR NOVAMENTE" if i == 0 else "MENU", y,
-				i == opcao_derrota, 164.0, CORAL)
+		var rotulo := "TENTAR NOVAMENTE"
+		if i == 1:
+			rotulo = "MENU"
+		_desenhar_botao(rotulo, y, i == opcao_derrota, 164.0, CORAL)
 		y += 28.0
 
 	_texto(Vector2(size.x * 0.5, size.y - 18),
-			"ESPAÇO  tentar novamente        ESC  menu", 9, Color(MARFIM, 0.6))
+			"ENTER  tentar novamente        ESC  menu", 9, Color(MARFIM, 0.6))
 
 
 # ------------------------------------------------------------- vitória
@@ -299,4 +301,4 @@ func _desenhar_vitoria() -> void:
 
 	_desenhar_botao("MENU", size.y * 0.46, true, 148.0)
 
-	_texto(Vector2(size.x * 0.5, size.y - 18), "ESPAÇO  voltar ao menu", 9, Color(MARFIM, 0.6))
+	_texto(Vector2(size.x * 0.5, size.y - 18), "ENTER  voltar ao menu", 9, Color(MARFIM, 0.6))
