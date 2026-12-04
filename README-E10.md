@@ -92,6 +92,21 @@ travando a direção no início da execução.
 respeita a invencibilidade — então quem esquivava uma vez ficava imune ao
 ataque seguinte. Agora é `forcar_dano()`, criado na E08c justamente para isso.
 
+## Correção de compatibilidade (E10b)
+
+O F5 fechava o debug com `Line 191: Expected indented block after "if" block`.
+Duas construções frágeis de parser causavam isso, e o Godot 4.7.2 do meu
+ambiente aceitava as duas — por isso não apareceu aqui:
+
+1. `opcoes = ["mordida", "varredura"] if fase != Fase.UM else ["mordida"]`
+   (linha 191/192): atribuir uma **lista** por ternário. Virou `if` explícito.
+2. `_desenhar_botao("TENTAR NOVAMENTE" if i == 0 else "MENU", y,` — ternário
+   com a expressão quebrada em duas linhas. Virou variável antes da chamada.
+
+Também baixei o alvo do projeto de 4.7 para **4.3** (nada no código exige
+4.7) e corrigi quatro rótulos que mandavam apertar **ESPAÇO** quando a
+confirmação é **ENTER** desde a E08c — a interface estava mentindo.
+
 ## Nota sobre a arte
 
 O Colosso é desenhado em `draw_*` com formas geométricas: focinho longo,

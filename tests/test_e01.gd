@@ -61,7 +61,9 @@ func _init() -> void:
 		_checar(faltando.is_empty(), "8 animações presentes (faltando: %s)" % [faltando])
 		# frames por animação
 		var walk_n = spr.sprite_frames.get_frame_count("walk_south")
-		_checar(walk_n == 2, "walk_south tem 2 quadros (obtido: %d)" % walk_n)
+		# Antes eram 2 quadros provisórios; agora são as animações reais do
+		# PixelLab (walk = 8). O teste exige um ciclo, não um número fixo.
+		_checar(walk_n >= 4, "walk_south tem ciclo de verdade (obtido: %d)" % walk_n)
 
 	# 5. y_sort ligado no player
 	# (a árvore de teste da E01 saiu na E03, quando o cenário virou TileMap —

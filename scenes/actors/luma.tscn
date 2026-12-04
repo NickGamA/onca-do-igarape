@@ -1,7 +1,7 @@
 [gd_scene load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://scripts/actors/luma.gd" id="1_luma"]
-[ext_resource type="SpriteFrames" path="res://assets/sprites/luma/sprite_frames.tres" id="2_frames"]
+[ext_resource type="SpriteFrames" path="res://assets/sprites/luma/sprite_frames_anim.tres" id="2_frames"]
 [ext_resource type="Script" path="res://scripts/actors/vitals.gd" id="4_vitals"]
 [ext_resource type="Script" path="res://scripts/actors/rastro_sensorial.gd" id="5_rastro"]
 [ext_resource type="Script" path="res://scripts/actors/combate.gd" id="6_combate"]
