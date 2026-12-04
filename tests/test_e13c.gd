@@ -129,9 +129,7 @@ func _init() -> void:
 
 	# entrar na fase 3
 	ger.fase_escolhida = 2
-	ger._entrar_na_fase(3)
-	for _i in 10:
-		await process_frame
+	await _entrar_na_fase(ger, 3)
 	_checar(prog.fase_atual == 3, "entrou na fase 3")
 	_checar(ger.tela_atual == "gameplay", "está jogando (%s)" % ger.tela_atual)
 	_checar(prog.tem("esquiva"), "esquiva liberada ao entrar na fase 3")
@@ -140,10 +138,8 @@ func _init() -> void:
 
 	# voltar para a fase 1
 	ger.abrir_fases()
-	await process_frame
-	ger._entrar_na_fase(1)
-	for _i in 10:
-		await process_frame
+	await create_timer(0.4).timeout
+	await _entrar_na_fase(ger, 1)
 	_checar(prog.fase_atual == 1, "voltou para a fase 1")
 	var f1 = jogo.get_node_or_null("Fases/Fase1")
 	_checar(f1 != null and f1.visible, "Fase1 montada e visível")
@@ -176,8 +172,11 @@ func _init() -> void:
 
 	# 4. confirmar pela funcao que o clique usa
 	ger._confirmar(2)
-	for _i in 10:
-		await process_frame
+	await create_timer(0.3).timeout
+	var t2 = root.find_child("Tela", true, false)
+	if t2 and t2.has_method("fechar"):
+		t2.fechar()
+	await create_timer(0.5).timeout
 	_checar(prog.fase_atual == 2, "confirmar o cartao 2 entra na fase 2")
 
 	# 5. ENTER tambem escolhe
@@ -185,15 +184,16 @@ func _init() -> void:
 	await create_timer(0.4).timeout
 	ger.fase_escolhida = 2
 	ger._confirmar_fase_escolhida()
-	for _i in 10:
-		await process_frame
+	await create_timer(0.3).timeout
+	var intro3 = root.find_child("Tela", true, false)
+	if intro3 and intro3.has_method("fechar"):
+		intro3.fechar()
+	await create_timer(0.5).timeout
 	_checar(prog.fase_atual == 3, "ENTER no cartao 3 entra na fase 3")
 
 	# ---------------- BORDAS DO MAPA ----------------
 	print("\n --- Luma nao pode sair da tela ---")
-	ger._entrar_na_fase(1)
-	for _i in 10:
-		await process_frame
+	await _entrar_na_fase(ger, 1)
 	var mundo = jogo.get_node("Mundo")
 	var mapa = mundo.mapa_de(1)
 	var largura_px: float = mapa[0].length() * 32.0
@@ -276,8 +276,10 @@ func _init() -> void:
 
 	# e ENTER entra na fase que está DESTACADA (a 3), não na 1
 	ger._confirmar_fase_escolhida()
-	for _i in 10:
-		await process_frame
+	await create_timer(0.3).timeout
+	if intro3 and intro3.has_method("fechar"):
+		intro3.fechar()
+	await create_timer(0.5).timeout
 	_checar(prog.fase_atual == 3,
 			"ENTER entra na fase DESTACADA (fase %d), não na primeira" % prog.fase_atual)
 	_checar(jogo.get_node("Fases/Fase3").visible, "Fase3 é a que está rodando")
@@ -296,6 +298,20 @@ func _init() -> void:
 			pl.global_position.distance_to(pos_antes))
 
 	_finalizar()
+
+
+## Entra numa fase atravessando a abertura da E15.
+##
+## A partir da E15 entrar numa fase abre uma tela de imagem+legenda, e o jogo
+## só começa quando ela fecha. Os testes anteriores a isso chamavam
+## _entrar_na_fase() e esperavam estar jogando — o que deixou de ser verdade.
+func _entrar_na_fase(ger, numero: int) -> void:
+	ger._entrar_na_fase(numero)
+	await create_timer(0.3).timeout
+	var t = root.find_child("Tela", true, false)
+	if t and t.has_method("fechar"):
+		t.fechar()
+	await create_timer(0.5).timeout
 
 
 func _finalizar() -> void:

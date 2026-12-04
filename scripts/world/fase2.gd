@@ -59,6 +59,14 @@ func montar() -> void:
 	_desligar_chefes(raiz)
 	_posicionar(raiz, Vector2(3 * LADO + 16, 4 * LADO + 16))
 
+	# A Sucuri é o chefe DESTA fase e aparece sempre.
+	#
+	# Antes ela só era ligada no desbloqueio da esquiva. Funcionava para quem
+	# vinha jogando do início, e falhava em todo o resto: quem entrava pela
+	# escolha de fase ou já tinha a esquiva nunca via a Sucuri. Um chefe da
+	# fase 2 não pode depender de uma condição que a fase não controla.
+	_ligar_sucuri(raiz)
+
 	# --- pedra da mãe: a esquiva (canto nordeste, entre a mata)
 	var pedra := _marca(Vector2(25 * LADO, 2 * LADO + 16), "esquiva", "pedra")
 	pedra.ativada.connect(_ao_desbloquear)
@@ -78,8 +86,10 @@ func montar() -> void:
 	print("Fase 2 montada")
 
 
-func _ligar_sucuri() -> void:
-	var raiz: Node = get_parent().get_parent() if get_parent() else self
+func _ligar_sucuri(raiz_ou_nulo: Node = null) -> void:
+	var raiz: Node = raiz_ou_nulo
+	if raiz == null:
+		raiz = get_parent().get_parent() if get_parent() else self
 	var s := raiz.get_node_or_null("Sucuri")
 	if s == null:
 		return
@@ -104,9 +114,7 @@ func _ao_desbloquear(habilidade: String) -> void:
 		var p := _p()
 		if p:
 			p.desbloquear(habilidade)
-	# a esquiva abre a luta contra a Sucuri
-	if habilidade == "esquiva":
-		_ligar_sucuri()
+	# Não liga mais a Sucuri: ela já está na fase desde o início.
 
 
 func _achar_gerenciador() -> Node:
@@ -130,12 +138,12 @@ func _limpar() -> void:
 	_nos.clear()
 
 
+## Na fase 2 só a Sucuri existe. O Colosso é da fase 3.
 func _desligar_chefes(raiz: Node) -> void:
 	var c := raiz.get_node_or_null("Colosso")
 	if c:
 		c.visible = false
-		if "vivo" in c:
-			c.set_process_mode(Node.PROCESS_MODE_DISABLED)
+		c.set_process_mode(Node.PROCESS_MODE_DISABLED)
 
 
 func _posicionar(raiz: Node, pos: Vector2) -> void:

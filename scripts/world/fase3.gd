@@ -60,6 +60,7 @@ func montar() -> void:
 	_limpar()
 	_posicionar(raiz, Vector2(3 * LADO + 16, 4 * LADO + 16))
 	_registrar_raizes()
+	_desligar_da_fase_2(raiz)
 	_ligar_colosso(raiz)
 	print("Fase 3 montada com %d raizes" % _raizes.size())
 
@@ -78,6 +79,22 @@ func _registrar_raizes() -> void:
 					"pos": Vector2(x * LADO + LADO * 0.5, y * LADO + LADO * 0.5),
 					"inteira": true,
 				})
+
+
+## Desliga o que pertence à fase 2.
+##
+## Cada fase liga o que é dela, mas precisa APAGAR o que a anterior deixou:
+## a Sucuri derrotada (ou não) continuava visível e processando no lago, e o
+## jogador encontrava dois chefes na mesma cena.
+func _desligar_da_fase_2(raiz: Node) -> void:
+	var suc := raiz.get_node_or_null("Sucuri")
+	if suc:
+		suc.visible = false
+		suc.set_process_mode(Node.PROCESS_MODE_DISABLED)
+	for grupo in ["capivara", "ariranha"]:
+		for n in get_tree().get_nodes_in_group(grupo):
+			if is_instance_valid(n):
+				n.queue_free()
 
 
 func _ligar_colosso(raiz: Node) -> void:

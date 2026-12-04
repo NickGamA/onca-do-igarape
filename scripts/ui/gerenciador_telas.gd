@@ -31,6 +31,8 @@ const TELA_VITORIA := "vitoria"
 const TELA_APRENDIZADO := "aprendizado"
 ## Escolha de fase: o jogador entra direto na fase que quiser (E13c).
 const TELA_FASES := "fases"
+## Abertura de fase: imagem + legenda antes de jogar (E15).
+const TELA_ABERTURA_FASE := "abertura_fase"
 
 ## Quantas vezes o jogador precisa apertar espaço na abertura (seção 4.1).
 const QUADROS_ABERTURA := 3
@@ -91,6 +93,12 @@ func _ready() -> void:
 		var vitais := pl.get_node_or_null("Vitals")
 		if vitais and vitais.has_signal("morreu"):
 			vitais.morreu.connect(_ao_morrer)
+
+	# a abertura de fase é um Control dentro de um CanvasLayer próprio
+	var intro_ctl := _raiz.get_node_or_null("IntroFase/Tela")
+	if intro_ctl and intro_ctl.has_signal("terminou"):
+		if not intro_ctl.terminou.is_connected(concluir_abertura_fase):
+			intro_ctl.terminou.connect(concluir_abertura_fase)
 
 	ir_para(TELA_ABERTURA)
 
@@ -217,20 +225,8 @@ func _navegar_fases() -> void:
 ## não repetir a busca da pedra. Cada fase desbloqueia o que ela mesma exige,
 ## e o jogador que veio jogando normalmente já as tem.
 func _entrar_na_fase(numero: int) -> void:
-	var p: Node = get_tree().root.get_node_or_null("Progressao")
-	if p:
-		p.ir_para_fase(numero)
-		# o que cada fase PRECISA para ser jogável
-		if numero >= 1:
-			p.desbloquear("nado")
-		if numero >= 2:
-			p.desbloquear("camuflagem")
-			p.desbloquear("esquiva")
-	var ctrl := _achar("Controlador")
-	if ctrl and ctrl.has_method("_ao_mudar_fase"):
-		ctrl._ao_mudar_fase(numero)
 	checkpoint = Vector2.ZERO
-	_iniciar_jogo()
+	abrir_abertura_fase(numero)
 
 
 ## Volta à escolha de fase (chamada do painel e da vitória).
@@ -296,6 +292,8 @@ func voltar_ao_menu() -> void:
 ## Verdadeiro quando a tela de pausa está mostrando o painel de habilidades
 ## em vez do menu de opções.
 var mostrar_habilidades: bool = false
+## Fase cuja abertura está na tela, para o Enter saber onde entrar.
+var _abertura_fase_pendente: int = 1
 
 
 func _navegar_menu() -> void:
@@ -431,6 +429,9 @@ func _process(delta: float) -> void:
 		TELA_VITORIA:
 			if _confirmou():
 				acao_vitoria("menu")
+		TELA_ABERTURA_FASE:
+			# Quem fecha é o próprio Control, que emite `terminou`.
+			_parar_jogador()
 		TELA_APRENDIZADO:
 			# Aceita Espaço aqui: nesta tela Luma não se move, então a
 			# esquiva não pode ser disparada pelo mesmo toque.
@@ -443,6 +444,58 @@ func _process(delta: float) -> void:
 ## Avança um quadro da abertura — chamável pelo teste e por qualquer botão.
 func avancar_abertura() -> void:
 	_avancar_abertura()
+
+
+## Abre a abertura de uma fase (imagem + legenda) antes de jogar.
+##
+## Por que antes e não durante: a legenda diz o que importa NAQUELA fase. Se
+## aparecesse depois de o jogador já ter apanhado, seria informação atrasada.
+func abrir_abertura_fase(numero: int) -> void:
+	var dados = load("res://scripts/game/aberturas.gd").de(numero)
+	# O nó com script é "IntroFase/Tela" (Control); "IntroFase" é o
+	# CanvasLayer que só controla visibilidade e camada. Atribuir os dados no
+	# CanvasLayer falhava em silêncio (propriedade inexistente) e a abertura
+	# aparecia sem título, sem legenda e sem imagem.
+	var intro := _raiz.get_node_or_null("IntroFase/Tela")
+	if intro == null:
+		# sem o nó não há o que mostrar: entra direto no jogo
+		ir_para(TELA_GAMEPLAY)
+		return
+	if intro.has_method("preparar"):
+		intro.preparar()
+	intro.titulo = dados.get("titulo", "")
+	intro.legenda = dados.get("legenda", "")
+	var caminho: String = dados.get("imagem", "")
+	if caminho != "" and ResourceLoader.exists(caminho):
+		intro.imagem = load(caminho)
+	else:
+		intro.imagem = null
+	_abertura_fase_pendente = numero
+	ir_para(TELA_ABERTURA_FASE)
+
+
+## Chamado quando o jogador confirma a abertura.
+func concluir_abertura_fase() -> void:
+	if tela_atual != TELA_ABERTURA_FASE:
+		return
+	var numero: int = clampi(_abertura_fase_pendente, 1, TOTAL_FASES)
+	_aplicar_fase(numero)
+	_iniciar_jogo()
+
+
+## Monta o mundo da fase e libera as habilidades que ela exige.
+func _aplicar_fase(numero: int) -> void:
+	var p: Node = get_tree().root.get_node_or_null("Progressao")
+	if p:
+		p.ir_para_fase(numero)
+		if numero >= 1:
+			p.desbloquear("nado")
+		if numero >= 2:
+			p.desbloquear("camuflagem")
+			p.desbloquear("esquiva")
+	var ctrl := _achar("Controlador")
+	if ctrl and ctrl.has_method("_ao_mudar_fase"):
+		ctrl._ao_mudar_fase(numero)
 
 
 ## Abre a pausa no menu de opções (não direto nas habilidades).
@@ -500,7 +553,7 @@ func _aplicar_estado() -> void:
 	# O motor pausa no painel e nas telas de resultado: é o que o documento
 	# pede ("pausa árvore de nós", "desativa processamento de input").
 	var pausar := tela_atual in [TELA_PAINEL, TELA_DERROTA, TELA_VITORIA,
-			TELA_APRENDIZADO, TELA_FASES]
+			TELA_APRENDIZADO, TELA_FASES, TELA_ABERTURA_FASE]
 	# Pausa só o conteúdo do jogo. get_tree().paused = true congelaria a
 	# própria UI e o gerenciador, e o jogador não conseguiria sair da tela.
 	if _jogo:
@@ -512,6 +565,11 @@ func _aplicar_estado() -> void:
 
 	if _camada_ui and _camada_ui.has_method("mostrar_tela"):
 		_camada_ui.mostrar_tela(tela_atual)
+
+	# a abertura de fase é um Control próprio, sobre tudo
+	var intro := _raiz.get_node_or_null("IntroFase")
+	if intro:
+		intro.visible = tela_atual == TELA_ABERTURA_FASE
 	if _camada_ui is CanvasLayer:
 		_camada_ui.habilidade = habilidade_aprendida
 		_camada_ui.fase_escolhida = fase_escolhida
