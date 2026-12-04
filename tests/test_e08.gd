@@ -49,7 +49,8 @@ func _init() -> void:
 	_checar(suc.vida_maxima >= 6, "vida de minichefe (%d)" % suc.vida_maxima)
 
 	# --- ciclo completo: telegrafia -> bote -> recuperação ---
-	pl.global_position = suc.global_position + Vector2(-60, 0)
+	# Longe o suficiente para não disparar o ataque rápido (que é de 52 px).
+	pl.global_position = suc.global_position + Vector2(-110, 0)
 	vit.vida = vit.vida_maxima
 	await physics_frame
 
@@ -111,7 +112,7 @@ func _init() -> void:
 	_checar(dano_janela == suc.multiplicador_punicao,
 			"dano multiplicado na janela de punição (%d = x%d)" % [dano_janela, suc.multiplicador_punicao])
 
-	# --- dano fora da janela não dobra ---
+	# --- dano fora da janela é BLOQUEADO (regra da E08c) ---
 	suc.fase = 0
 	suc._tempo = 0.0
 	suc.janela_aberta = false
@@ -119,8 +120,9 @@ func _init() -> void:
 	v0 = suc.vida
 	suc.receber_dano(1, Vector2.RIGHT)
 	var dano_fora = v0 - suc.vida
-	print("    dano fora da janela: %d" % dano_fora)
-	_checar(dano_fora == 1, "dano normal fora da janela (%d)" % dano_fora)
+	print("    dano fora da janela: %d (esperado 0)" % dano_fora)
+	_checar(dano_fora == 0, "golpe fora da janela é BLOQUEADO (%d de dano)" % dano_fora)
+	_checar(suc._bloqueou > 0.0, "aviso visual de bloqueio disparado")
 
 	# --- bote acerta o jogador parado ---
 	suc.fase = 0
@@ -259,12 +261,46 @@ func _init() -> void:
 		suc2._soltar()
 	await physics_frame
 
+	# ============================================================
+	# E08c: ataque rápido de aproximação e velocidade
+	# ============================================================
+	print("\n  --- E08c: ataque rápido e velocidade ---")
+	if not is_instance_valid(suc2):
+		_finalizar(); return
+	suc2.vida = suc2.vida_maxima
+	suc2.fase = 0
+	suc2._tempo = 0.0
+	suc2.janela_aberta = false
+	_checar(suc2.VEL_OBSERVACAO >= 80.0,
+			"ela se move rápido na observação (%.0f)" % suc2.VEL_OBSERVACAO)
+
+	# colar no jogador dispara o ataque rápido
+	pl.global_position = suc2.global_position + Vector2(30, 0)
+	vit.vida = vit.vida_maxima
+	vit.folego = 100.0
+	await physics_frame
+	await physics_frame
+	_checar(suc2.ataque == 2 or suc2.fase == 1,
+			"colar nela dispara o ATAQUE RÁPIDO (ataque=%d fase=%d)" % [suc2.ataque, suc2.fase])
+	_checar(suc2._tempo_telegrafia <= 0.4,
+			"telegrafia do rápido é curta (%.2f s)" % suc2._tempo_telegrafia)
+
+	# e ela acerta quem fica colado
+	var vida_colado = vit.vida
+	for i in 60:
+		await physics_frame
+		if vit.vida < vida_colado:
+			break
+	_checar(vit.vida < vida_colado,
+			"o ataque rápido acerta quem está colado (vida %d -> %d)" % [vida_colado, vit.vida])
+
 	# --- morte (por último: ela libera o nó, então nada pode usá-lo depois) ---
 	var morreu := [false]
 	if is_instance_valid(suc2):
 		suc2.morreu.connect(func(): morreu[0] = true)
 		suc2.vida = 1
-		suc2.janela_aberta = false
+		# golpe só entra na janela de punição — regra da E08c
+		suc2.janela_aberta = true
 		suc2.receber_dano(5, Vector2.RIGHT)
 		_checar(morreu[0], "sinal morreu emitido")
 		_checar(suc2.fase == 5, "fase vira MORTO (%d)" % suc2.fase)

@@ -96,6 +96,10 @@ func _physics_process(delta: float) -> void:
 func _ler_entrada(delta: float) -> void:
 	if _player == null:
 		return
+	# A trava do Player vale para o combate: sem ela, apertar Enter no menu
+	# não acionaria a esquiva, mas apertar Espaço ainda acionaria.
+	if "trava_input" in _player and _player.trava_input > 0.0:
+		return
 
 	# Esquiva tem prioridade: quando o jogador aperta, é porque quer sair.
 	if Input.is_action_just_pressed("dodge_roll"):

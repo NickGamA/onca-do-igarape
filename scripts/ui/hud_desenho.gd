@@ -25,6 +25,8 @@ var chefe_visivel: bool = false
 var chefe_nome: String = ""
 var chefe_fracao: float = 1.0
 var chefe_fase: String = ""
+## Verdadeiro na janela de punição: é a única hora em que o chefe toma dano.
+var chefe_vulneravel: bool = false
 
 var _brilho: float = 0.0   # pulso ao perder vida
 
@@ -79,9 +81,15 @@ func _desenhar_barra_chefe() -> void:
 	var fonte := ThemeDB.fallback_font
 	draw_string(fonte, Vector2(x, y - 3), chefe_nome,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MARFIM)
-	if chefe_fase != "":
-		draw_string(fonte, Vector2(x + largura, y - 3), chefe_fase,
-				HORIZONTAL_ALIGNMENT_RIGHT, 80, 8, Color(MARFIM, 0.75))
+	var rotulo := "VULNERÁVEL" if chefe_vulneravel else "BLINDADA"
+	var cor_rot := AMBAR if chefe_vulneravel else Color(MARFIM, 0.55)
+	draw_string(fonte, Vector2(x + largura, y - 3), rotulo,
+			HORIZONTAL_ALIGNMENT_RIGHT, 90, 8, cor_rot)
+	# Na janela, um pulso na borda da barra: a informação não depende do texto.
+	if chefe_vulneravel:
+		var pulso := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
+		draw_rect(Rect2(x - 3, y - 3, largura + 6, altura + 6),
+				Color(AMBAR, 0.35 + 0.3 * pulso), false, 1.5)
 
 
 ## Vida em 3 garras. Cheia = âmbar sólido. Vazia = apenas contorno.

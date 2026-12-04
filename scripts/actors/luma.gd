@@ -36,6 +36,10 @@ var direcao_olhar: Vector2 = Vector2.DOWN
 var presa: bool = false
 var _chefe_presa: Node = null
 
+## Segundos em que o combate ignora o input. Usado ao entrar no jogo: sem
+## isso, o mesmo toque que confirmou o menu dispara a esquiva no primeiro frame.
+var trava_input: float = 0.0
+
 
 func _ready() -> void:
 	# O y-sort usa a posição Y do nó para decidir quem desenha na frente.
@@ -79,6 +83,13 @@ func _physics_process(delta: float) -> void:
 	# Durante um ataque ou esquiva, quem manda no movimento é o Combate.
 	# Sem isso, o jogador poderia andar livremente enquanto golpeia — e o
 	# "avanço" do golpe, que é o que dá peso ao ataque, seria anulado.
+	if trava_input > 0.0:
+		trava_input = maxf(trava_input - delta, 0.0)
+		velocity = velocity.move_toward(Vector2.ZERO, desaceleracao * delta)
+		_animar("idle", _ultima_direcao)
+		move_and_slide()
+		return
+
 	if _combate and _combate.ocupado:
 		# O Combate (prioridade -10) já escreveu velocity e já chamou
 		# move_and_slide neste frame. Luma se retira por completo: quando os

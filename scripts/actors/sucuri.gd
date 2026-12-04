@@ -33,7 +33,7 @@ signal jogador_escapou
 signal morreu
 
 enum Fase { OBSERVACAO, TELEGRAFIA, BOTE, RECUPERACAO, ENROSCADA, MORTO }
-enum Ataque { BOTE, ENROSCADA }
+enum Ataque { BOTE, ENROSCADA, RAPIDO }
 
 const NOME_FASE := {
 	Fase.OBSERVACAO: "observacao",
@@ -51,13 +51,20 @@ const T_RECUPERACAO := 2.0
 
 ## Fase 2: abaixo desta fração de vida, a Sucuri ganha a ENROSCADA.
 const LIMIAR_ENROSCADA := 0.40
-## Chance de escolher a enroscada quando disponível. Abaixo de 1.0 o jogador
-## não decora o padrão: tem de ler o chão a cada aviso.
-const CHANCE_ENROSCADA := 0.55
+## Distância em que ela usa o ATAQUE RÁPIDO: quem chega perto sem esperar o
+## bote leva uma cabeçada imediata. É o que impede o jogador de ficar colado
+## nela batendo — antes ela ficava parada e virava saco de pancada.
+const RAIO_ATAQUE_RAPIDO := 52.0
+## Telegrafia curta do ataque rápido: 0,35 s. Justo o bastante para quem está
+## atento sair, curto o bastante para não ser um bote.
+const T_TELEGRAFIA_RAPIDA := 0.35
+const VEL_ATAQUE_RAPIDO := 260.0
+const ALCANCE_ATAQUE_RAPIDO := 70.0
 
-const VEL_BOTE := 340.0
-const VEL_ENROSCADA := 400.0
-const VEL_OBSERVACAO := 26.0
+const VEL_BOTE := 420.0
+const VEL_ENROSCADA := 470.0
+## Antes 26: ela mal se mexia e dava tempo de bater à vontade.
+const VEL_OBSERVACAO := 95.0
 const ALCANCE_BOTE := 210.0
 const ALCANCE_ENROSCADA := 230.0
 
@@ -93,6 +100,7 @@ var tentativas_restantes: int = 0
 
 var _tempo: float = 0.0
 var _tempo_janela: float = T_RECUPERACAO
+var _tempo_telegrafia: float = T_TELEGRAFIA
 var _direcao_bote: Vector2 = Vector2.RIGHT
 var _origem_bote: Vector2 = Vector2.ZERO
 var _jogador: Node2D
@@ -103,6 +111,8 @@ var _semente: int = 1234567
 ## Impede que o mesmo bote cause dano mais de uma vez.
 var _ja_acertou_bote: bool = false
 var _turnos_abaixo_40: int = 0
+## Tempo restante do aviso visual de "golpe bloqueado".
+var _bloqueou: float = 0.0
 var janela_aberta: bool = false
 
 
@@ -137,6 +147,8 @@ func _physics_process(delta: float) -> void:
 
 	if _piscar > 0.0:
 		_piscar = maxf(_piscar - delta, 0.0)
+	if _bloqueou > 0.0:
+		_bloqueou = maxf(_bloqueou - delta, 0.0)
 
 	_tempo += delta
 	_ondulacao += delta
@@ -170,9 +182,31 @@ func _fase_observacao(delta: float) -> void:
 		else:
 			velocity = velocity.move_toward(Vector2.ZERO, 200.0 * delta)
 
-	if _tempo >= T_OBSERVACAO and _jogador:
-		if _jogador.global_position.distance_to(global_position) <= raio_ameaca:
-			_entrar_telegrafia()
+	if _jogador == null:
+		return
+
+	var dist := _jogador.global_position.distance_to(global_position)
+
+	# Perto demais: cabeçada imediata. Ela NÃO fica esperando ser batida.
+	if dist <= RAIO_ATAQUE_RAPIDO:
+		_entrar_ataque_rapido()
+		return
+
+	if _tempo >= T_OBSERVACAO and dist <= raio_ameaca:
+		_entrar_telegrafia()
+
+
+## Cabeçada de curta distância. Telegrafia de 0,35 s e avanço curto.
+func _entrar_ataque_rapido() -> void:
+	ataque = Ataque.RAPIDO
+	fase = Fase.TELEGRAFIA
+	_tempo = 0.0
+	_tempo_telegrafia = T_TELEGRAFIA_RAPIDA
+	velocity = Vector2.ZERO
+	if _jogador:
+		_direcao_bote = (_jogador.global_position - global_position).normalized()
+	fase_alterada.emit(NOME_FASE[fase])
+	telegrafia_iniciada.emit(_direcao_bote)
 
 
 func _entrar_telegrafia() -> void:
@@ -185,6 +219,7 @@ func _entrar_telegrafia() -> void:
 
 	fase = Fase.TELEGRAFIA
 	_tempo = 0.0
+	_tempo_telegrafia = T_TELEGRAFIA
 	velocity = Vector2.ZERO
 	_direcao_bote = (_jogador.global_position - global_position).normalized()
 
@@ -205,17 +240,22 @@ func _entrar_telegrafia() -> void:
 
 func _fase_telegrafia() -> void:
 	velocity = Vector2.ZERO
-	if _tempo >= T_TELEGRAFIA:
+	if _tempo >= _tempo_telegrafia:
 		_tempo = 0.0
 		_origem_bote = global_position
 		_ja_acertou_bote = false
-		fase = Fase.ENROSCADA if ataque == Ataque.ENROSCADA else Fase.BOTE
+		if ataque == Ataque.ENROSCADA:
+			fase = Fase.ENROSCADA
+		else:
+			# BOTE e RAPIDO usam a mesma fase de avanço, com alcances diferentes
+			fase = Fase.BOTE
 		fase_alterada.emit(NOME_FASE[fase])
 		bote_iniciado.emit(_direcao_bote)
 
 
 func _fase_bote(_delta: float) -> void:
-	velocity = _direcao_bote * VEL_BOTE
+	var vel := VEL_ATAQUE_RAPIDO if ataque == Ataque.RAPIDO else VEL_BOTE
+	velocity = _direcao_bote * vel
 	var percorrido := global_position.distance_to(_origem_bote)
 
 	# Um bote acerta UMA vez. Sem esta trava, o corpo parado sobre o jogador
@@ -229,7 +269,8 @@ func _fase_bote(_delta: float) -> void:
 			vitais.ficar_invencivel(0.6)
 			_jogador.global_position += (global_position - _jogador.global_position).normalized() * 14.0
 
-	if percorrido >= ALCANCE_BOTE or _tempo >= 1.2:
+	var alcance := ALCANCE_ATAQUE_RAPIDO if ataque == Ataque.RAPIDO else ALCANCE_BOTE
+	if percorrido >= alcance or _tempo >= 1.2:
 		_abrir_janela(T_RECUPERACAO)
 
 
@@ -341,10 +382,25 @@ func receber_dano(quantidade: int, _direcao: Vector2 = Vector2.ZERO) -> void:
 	if fase == Fase.MORTO:
 		return
 	# Presa, a Sucuri não pode ser atacada: primeiro é preciso escapar.
+	if _bloqueou > 0.0:
+		# Escudo: o golpe foi absorvido. Feedback obrigatório, senão o jogador
+		# acha que o golpe não registrou.
+		draw_arc(Vector2.ZERO, 24.0, 0, TAU, 24,
+				Color(0xF4, 0xE8, 0xC9, _bloqueou * 2.0), 2.0, true)
+
 	if capturando:
 		return
 
-	var multiplicador := multiplicador_punicao if janela_aberta else 1
+	# REGRA NOVA: a Sucuri só pode ser ferida na janela de punição.
+	# Antes qualquer golpe tirava vida e a devolvia à observação, então dava
+	# para vencê-la no soco sem esperar o ciclo. Agora bater fora da janela
+	# não faz dano — ela é uma parede de escamas até se expor.
+	if not janela_aberta:
+		_piscar = 0.10
+		_bloqueou = 0.25
+		return
+
+	var multiplicador := multiplicador_punicao
 	vida = maxi(vida - quantidade * multiplicador, 0)
 	_piscar = 0.18
 	vida_alterada.emit(vida, vida_maxima)
@@ -353,10 +409,6 @@ func receber_dano(quantidade: int, _direcao: Vector2 = Vector2.ZERO) -> void:
 		_morrer()
 		return
 
-	if not janela_aberta:
-		fase = Fase.OBSERVACAO
-		_tempo = 0.0
-		fase_alterada.emit(NOME_FASE[fase])
 	queue_redraw()
 
 
@@ -384,6 +436,12 @@ func enroscada_disponivel() -> bool:
 # ----------------------------------------------------------------- desenho
 
 func _draw() -> void:
+	# Escudo de bloqueio: o golpe foi absorvido. Feedback obrigatório, senão
+	# o jogador acha que o golpe não registrou.
+	if _bloqueou > 0.0:
+		draw_arc(Vector2.ZERO, 24.0, 0, TAU, 24,
+				Color(0xF4, 0xE8, 0xC9, minf(_bloqueou * 3.0, 0.9)), 2.0, true)
+
 	var tensao := 0.0
 	if fase == Fase.TELEGRAFIA:
 		tensao = clampf(_tempo / T_TELEGRAFIA, 0.0, 1.0)
@@ -399,6 +457,12 @@ func _draw() -> void:
 			var t := fmod(_ondulacao * vel + float(i) / float(n), 1.0)
 			draw_arc(Vector2(0, 4), 18.0 + t * 74.0, 0, TAU, 30,
 					Color(cor, (1.0 - t) * 0.6), 2.0, true)
+
+	if _bloqueou > 0.0:
+		# Escudo: o golpe foi absorvido. Feedback obrigatório, senão o jogador
+		# acha que o golpe não registrou.
+		draw_arc(Vector2.ZERO, 24.0, 0, TAU, 24,
+				Color(0xF4, 0xE8, 0xC9, _bloqueou * 2.0), 2.0, true)
 
 	if capturando:
 		var r := 26.0 + sin(_ondulacao * 9.0) * 2.0

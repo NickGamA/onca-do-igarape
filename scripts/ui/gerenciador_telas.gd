@@ -63,6 +63,21 @@ func _ready() -> void:
 	ir_para(TELA_ABERTURA)
 
 
+## Confirmação sem Espaço (que é a esquiva). Enter, E ou clique esquerdo.
+func _confirmou() -> bool:
+	if Input.is_action_just_pressed("interact"):
+		return true
+	if Input.is_key_pressed(KEY_ENTER) and not _enter_antes:
+		_enter_antes = true
+		return true
+	if not Input.is_key_pressed(KEY_ENTER):
+		_enter_antes = false
+	return false
+
+
+var _enter_antes: bool = false
+
+
 func _clique() -> bool:
 	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
 
@@ -150,7 +165,11 @@ func _process(delta: float) -> void:
 				_pular_abertura()
 		TELA_MENU:
 			_navegar_menu()
-			if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("interact"):
+			# ESPAÇO NÃO confirma aqui: dodge_roll usa Espaço (TDE1, seção 5.2),
+			# e a ação "ui_accept" do Godot também. Confirmar com Espaço fazia o
+			# mesmo toque iniciar o jogo E disparar a esquiva da Luma.
+			# Confirma com Enter, E ou clique.
+			if _confirmou():
 				acao_menu("jogar" if _camada_ui.opcao_menu == 0 else "habilidades")
 			elif Input.is_action_just_pressed("toggle_skills"):
 				acao_menu("habilidades")
@@ -163,13 +182,12 @@ func _process(delta: float) -> void:
 				ir_para(TELA_GAMEPLAY)
 		TELA_DERROTA:
 			_navegar_vertical("opcao_derrota", 2)
-			if Input.is_action_just_pressed("ui_accept") or Input.is_action_just_pressed("interact"):
+			if _confirmou():
 				acao_derrota("tentar" if _camada_ui.opcao_derrota == 0 else "menu")
 			elif Input.is_action_just_pressed("ui_cancel"):
 				acao_derrota("menu")
 		TELA_VITORIA:
-			if (Input.is_action_just_pressed("ui_accept")
-					or Input.is_action_just_pressed("interact")):
+			if _confirmou():
 				acao_vitoria("menu")
 
 
@@ -238,6 +256,12 @@ func acao_menu(qual: String) -> void:
 
 
 func _iniciar_jogo() -> void:
+	# A transição vem de um toque. Sem esta trava, o mesmo toque que confirmou
+	# o menu chegaria ao Player no primeiro frame e a Luma sairia esquivando.
+	var pl_trava := _achar("Player")
+	if pl_trava and "trava_input" in pl_trava:
+		pl_trava.trava_input = 0.30
+
 	var pl := _achar("Player")
 	if pl and checkpoint != Vector2.ZERO:
 		pl.global_position = checkpoint

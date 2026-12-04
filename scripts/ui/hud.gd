@@ -53,6 +53,7 @@ func _conectar_chefe(alvo: Node) -> void:
 		_desenho.queue_redraw())
 	chefe.fase_alterada.connect(func(nome):
 		_desenho.chefe_fase = _nome_fase_legivel(chefe.fase, nome)
+		_desenho.chefe_vulneravel = chefe.janela_aberta
 		_desenho.queue_redraw())
 	chefe.morreu.connect(func():
 		_desenho.chefe_visivel = false
