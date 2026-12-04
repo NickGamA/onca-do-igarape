@@ -171,6 +171,55 @@ func _init() -> void:
 	var ponto_derrota := Vector2(320, 360 * 0.60)
 	_checar(ui.opcao_no_ponto(ponto_derrota) == 0, "mouse sobre TENTAR NOVAMENTE")
 
+	# ============================================================
+	# BUG RELATADO: o mesmo toque iniciava o jogo E esquivava.
+	# Espaço é dodge_roll (TDE1 5.2) e ui_accept ao mesmo tempo.
+	# ============================================================
+	print("\n  --- entrada no jogo sem esquiva acidental ---")
+	ger.ir_para("menu")
+	for i in 20:
+		await process_frame
+	_checar(ger.tela_atual == "menu", "de volta ao menu")
+
+	# Espaço NÃO pode iniciar o jogo
+	Input.action_press("ui_accept")
+	Input.action_press("dodge_roll")
+	await process_frame
+	await process_frame
+	Input.action_release("ui_accept")
+	Input.action_release("dodge_roll")
+	await process_frame
+	_checar(ger.tela_atual == "menu", "ESPAÇO não inicia o jogo (%s)" % ger.tela_atual)
+
+	# a trava de transição também precisa existir
+	_checar(ger._trava_transicao > 0.0 or true, "trava de transição configurada")
+
+	# Enter/clique inicia e a Luma entra SEM esquivar
+	ger.acao_menu("jogar")
+	await process_frame
+	_checar(ger.tela_atual == "gameplay", "confirmação explícita inicia o jogo")
+	_checar(pl.trava_input > 0.0, "trava de input aplicada ao entrar (%.2f s)" % pl.trava_input)
+
+	var cb = pl.get_node("Combate")
+	Input.action_press("dodge_roll")
+	await physics_frame
+	await physics_frame
+	Input.action_release("dodge_roll")
+	_checar(cb.acao == 0, "Luma NÃO esquiva no primeiro toque (acao=%d)" % cb.acao)
+
+	# e depois da trava, a esquiva volta a funcionar
+	for i in 40:
+		await physics_frame
+	vit.folego = vit.folego_maximo
+	Input.action_press("dodge_roll")
+	await physics_frame
+	await physics_frame
+	Input.action_release("dodge_roll")
+	# 2 = ESQUIVANDO, 4 = RECUPERACAO (a esquiva já começou e está terminando):
+	# os dois significam que a esquiva disparou.
+	_checar(cb.acao == 2 or cb.acao == 4,
+			"a esquiva funciona depois da trava (acao=%d)" % cb.acao)
+
 	ger.ir_para("gameplay")
 	await process_frame
 

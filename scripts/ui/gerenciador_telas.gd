@@ -40,6 +40,9 @@ var abertura_ja_vista: bool = false
 var _jogo: Node2D
 var _camada_ui: CanvasLayer
 var _tempo_tela: float = 0.0
+## Segundos de bloqueio de input de tela logo após uma transição.
+var _trava_transicao: float = 0.0
+const TRAVA_TRANSICAO := 0.25
 
 @onready var _raiz: Node = get_parent()
 
@@ -78,8 +81,17 @@ func _confirmou() -> bool:
 var _enter_antes: bool = false
 
 
+var _mouse_antes: bool = false
+
+
+## Clique só na TRANSIÇÃO de solto para apertado. is_mouse_button_pressed()
+## fica verdadeiro enquanto o botão está pressionado e confirmaria várias
+## vezes na mesma tela.
 func _clique() -> bool:
-	return Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var agora := Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+	var disparou := agora and not _mouse_antes
+	_mouse_antes = agora
+	return disparou
 
 
 func _aplicar_hover(indice: int) -> void:
@@ -146,14 +158,25 @@ func _achar(nome: String) -> Node:
 func _process(delta: float) -> void:
 	_tempo_tela += delta
 
-	# MOUSE: passar por cima seleciona, clicar confirma. Fica fora do match
-	# porque vale em qualquer tela com menu.
-	if _camada_ui and _camada_ui.has_method("opcao_no_ponto"):
+	# Trava de transição: nenhuma ação de tela é aceita nos primeiros 0,25 s
+	# depois de uma troca. É o que impede o toque que confirmou o menu de
+	# chegar ao jogo no mesmo toque.
+	if _trava_transicao > 0.0:
+		_trava_transicao = maxf(_trava_transicao - delta, 0.0)
+		return
+
+	# MOUSE: passar por cima seleciona, clicar confirma.
+	# IMPORTANTE: este bloco já esteve fora do match e confirmava com
+	# ui_accept — que é a MESMA tecla da esquiva. Era ele que continuava
+	# fazendo a Luma esquivar ao entrar no jogo, mesmo depois de eu trocar
+	# a confirmação do menu para Enter.
+	if _camada_ui and _camada_ui.has_method("opcao_no_ponto") \
+			and tela_atual in [TELA_MENU, TELA_DERROTA, TELA_VITORIA]:
 		var ponto := _camada_ui.get_viewport().get_mouse_position()
 		var sob: int = _camada_ui.opcao_no_ponto(ponto)
 		if sob >= 0:
 			_aplicar_hover(sob)
-			if Input.is_action_just_pressed("ui_accept") or _clique():
+			if _clique():
 				_confirmar(sob)
 				return
 
@@ -211,6 +234,7 @@ func fechar_painel() -> void:
 func ir_para(nova: String) -> void:
 	tela_atual = nova
 	_tempo_tela = 0.0
+	_trava_transicao = TRAVA_TRANSICAO
 	_aplicar_estado()
 	tela_trocada.emit(nova)
 
@@ -260,7 +284,7 @@ func _iniciar_jogo() -> void:
 	# o menu chegaria ao Player no primeiro frame e a Luma sairia esquivando.
 	var pl_trava := _achar("Player")
 	if pl_trava and "trava_input" in pl_trava:
-		pl_trava.trava_input = 0.30
+		pl_trava.trava_input = 0.45
 
 	var pl := _achar("Player")
 	if pl and checkpoint != Vector2.ZERO:
