@@ -241,14 +241,22 @@ func _desenhar_derrota() -> void:
 	# escurece a cena do jogo por baixo
 	draw_rect(Rect2(Vector2.ZERO, size), Color(NOITE, 0.90), true)
 
+	# vinheta avermelhada nas bordas (seção 4.5): escurece as quinas com coral
+	for i in range(10):
+		var f := float(i) / 10.0
+		var m := 70.0 * (1.0 - f)
+		var a := int(38 * (1.0 - f))
+		draw_rect(Rect2(0, 0, size.x, m), Color(0xF8, 0x78, 0x63, a), true)
+		draw_rect(Rect2(0, size.y - m, size.x, m), Color(0xF8, 0x78, 0x63, a), true)
+
 	# garra riscada: o motivo visual da vida (seção 3.4)
 	for i in 3:
 		var x := size.x * 0.5 - 26 + i * 26
 		draw_line(Vector2(x, 78), Vector2(x + 9, 128), Color(CORAL, 0.30), 5.0, true)
 
-	_texto(Vector2(size.x * 0.5, size.y * 0.42), "A VÁRZEA RECLAMA", 20, CORAL)
+	_texto(Vector2(size.x * 0.5, size.y * 0.42), "A CHEIA NÃO PERDOA", 20, CORAL)
 	_texto(Vector2(size.x * 0.5, size.y * 0.42 + 22),
-			"Luma caiu. O igarapé não perdoa.", 10, Color(MARFIM, 0.75))
+			"Luma caiu. O igarapé espera.", 10, Color(MARFIM, 0.75))
 
 	var y := size.y * 0.60
 	for i in 2:

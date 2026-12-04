@@ -34,7 +34,12 @@ func _ready() -> void:
 ## O chefe pode não existir (ou ser instanciado depois). Tenta agora e, se
 ## não houver, espera o grupo aparecer em vez de falhar em silêncio.
 func _conectar_chefe(alvo: Node) -> void:
-	var chefe := alvo.get_node_or_null("Sucuri")
+	# Prioriza o chefe final; a Sucuri é minichefe.
+	var chefe := alvo.get_node_or_null("Colosso")
+	var nome := "COLOSSO DO REMANSO"
+	if chefe == null:
+		chefe = alvo.get_node_or_null("Sucuri")
+		nome = "SUCURI TERRITORIAL"
 	if chefe == null:
 		var lista := get_tree().get_nodes_in_group("chefe")
 		if not lista.is_empty():
@@ -43,7 +48,7 @@ func _conectar_chefe(alvo: Node) -> void:
 		return
 
 	_desenho.chefe_visivel = true
-	_desenho.chefe_nome = "SUCURI TERRITORIAL"
+	_desenho.chefe_nome = nome
 	_desenho.chefe_fracao = chefe.fracao_vida()
 	_desenho.chefe_fase = _nome_fase_legivel(chefe.fase)
 	_desenho.queue_redraw()
@@ -51,9 +56,13 @@ func _conectar_chefe(alvo: Node) -> void:
 	chefe.vida_alterada.connect(func(_a, _m):
 		_desenho.chefe_fracao = chefe.fracao_vida()
 		_desenho.queue_redraw())
-	chefe.fase_alterada.connect(func(nome):
-		_desenho.chefe_fase = _nome_fase_legivel(chefe.fase, nome)
-		_desenho.chefe_vulneravel = chefe.janela_aberta
+	chefe.fase_alterada.connect(func(valor):
+		if chefe.has_method("fracao_vida"):
+			# colosso: valor é o número da fase (1..4)
+			_desenho.chefe_fase = ("FASE %d" % valor) if valor <= 3 else ""
+			_desenho.chefe_vulneravel = chefe.janela_aberta
+		else:
+			_desenho.chefe_fase = str(valor)
 		_desenho.queue_redraw())
 	chefe.morreu.connect(func():
 		_desenho.chefe_visivel = false

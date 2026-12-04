@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/sala.gd" id="1_sala"]
 [ext_resource type="Script" path="res://scripts/world/nivel.gd" id="2_nivel"]
@@ -9,6 +9,7 @@
 [ext_resource type="PackedScene" path="res://scenes/actors/sentinela.tscn" id="7_sent"]
 [ext_resource type="PackedScene" path="res://scenes/props/vegetacao_alta.tscn" id="8_veg"]
 [ext_resource type="PackedScene" path="res://scenes/actors/sucuri.tscn" id="9_sucuri"]
+[ext_resource type="PackedScene" path="res://scenes/actors/colosso.tscn" id="10_colosso"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -62,6 +63,9 @@ ponto_b = Vector2(560, 250)
 
 [node name="Sucuri" parent="." instance=ExtResource("9_sucuri")]
 position = Vector2(700, 300)
+
+[node name="Colosso" parent="." instance=ExtResource("10_colosso")]
+position = Vector2(860, 250)
 
 [node name="Player" parent="." instance=ExtResource("4_luma")]
 position = Vector2(320, 260)
