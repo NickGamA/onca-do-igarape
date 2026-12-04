@@ -23,6 +23,8 @@ var opcao_derrota: int = 0
 var opcao_vitoria: int = 0
 ## Habilidade que a tela de aprendizado está mostrando.
 var habilidade: String = ""
+## Fase destacada na tela de escolha de fase.
+var fase_escolhida: int = 0
 
 
 func _ready() -> void:
@@ -43,6 +45,8 @@ func _draw() -> void:
 			_desenhar_vitoria()
 		"aprendizado":
 			_desenhar_aprendizado()
+		"fases":
+			_desenhar_fases()
 		# "gameplay": não desenha nada — o HUD da layer 10 aparece por baixo
 
 
@@ -187,14 +191,15 @@ func _desenhar_menu() -> void:
 	_texto(Vector2(size.x * 0.5, size.y * 0.22 + 18), "uma jornada na várzea alagada", 10, Color(MARFIM, 0.65))
 
 	# botões da seção 4.2
-	var opcoes := ["JOGAR", "HABILIDADES"]
+	var opcoes := ["JOGAR", "HABILIDADES", "ESCOLHER FASE"]
 	var y := size.y * 0.52
 	for i in opcoes.size():
 		_desenhar_botao(opcoes[i], y, i == opcao_menu, 156.0)
 		y += 28.0
 
 	_texto(Vector2(size.x * 0.5, size.y - 18),
-			"ENTER  jogar        TAB  habilidades", 9, Color(MARFIM, 0.6))
+			"ENTER  confirmar        ↑↓  escolher        TAB  habilidades", 9,
+			Color(MARFIM, 0.6))
 
 
 # -------------------------------------------------------------- painel
@@ -281,6 +286,109 @@ func _desenhar_derrota() -> void:
 ## Duas metades, de propósito: em cima a CENA (o que Luma viveu), embaixo o
 ## que mudou no jogo. Uma sem a outra falha — só a cena é bonita e inútil,
 ## só o aviso é burocrático.
+## Escolha de fase (E13c): três cartões, um por fase.
+##
+## Por que cartões e não uma lista de texto: a fase precisa ser reconhecida
+## pela imagem antes de ser lida — quem está testando quer achar "o do lago"
+## e não lembrar que é a terceira. Cada cartão desenha um resumo do cenário.
+func _desenhar_fases() -> void:
+	_ceu(NOITE)
+	_texto(Vector2(size.x * 0.5, 34), "ESCOLHA A FASE", 18, AMBAR)
+	_texto(Vector2(size.x * 0.5, 50),
+			"você entra direto, com as habilidades que a fase precisa", 9,
+			Color(MARFIM, 0.6))
+
+	var largura := 168.0
+	var altura := 132.0
+	var espaco := 14.0
+	var total := 3 * largura + 2 * espaco
+	var x0 := (size.x - total) * 0.5
+	var y0 := 74.0
+
+	for i in 3:
+		var x: float = x0 + i * (largura + espaco)
+		var r := Rect2(x, y0, largura, altura)
+		var sel: bool = i == fase_escolhida
+		_cartao_fase(r, i + 1, sel)
+
+	_texto(Vector2(size.x * 0.5, y0 + altura + 26),
+			"ENTER  jogar esta fase        ESC  voltar ao menu", 9,
+			Color(MARFIM, 0.6))
+
+
+func _cartao_fase(r: Rect2, numero: int, selecionado: bool) -> void:
+	var dados := _dados_fase(numero)
+
+	# fundo
+	draw_rect(r, Color(NOITE.lightened(0.06), 0.92), true)
+	if selecionado:
+		var pulso: float = 0.55 + 0.45 * sin(tempo * 3.0)
+		draw_rect(r, Color(AMBAR, 0.55 + 0.35 * pulso), false, 2.0)
+	else:
+		draw_rect(r, Color(MARFIM, 0.18), false, 1.0)
+
+	# miniatura do cenário dentro do cartão
+	var mini := Rect2(r.position + Vector2(8, 8), Vector2(r.size.x - 16, 62))
+	_miniatura_cenario(mini, numero, dados)
+
+	# número e nome
+	_texto(Vector2(r.position.x + r.size.x * 0.5, r.position.y + 84),
+			"FASE %d" % numero, 11, AMBAR if selecionado else Color(MARFIM, 0.7))
+	_texto(Vector2(r.position.x + r.size.x * 0.5, r.position.y + 98),
+			dados["nome"], 10, MARFIM)
+	_texto(Vector2(r.position.x + r.size.x * 0.5, r.position.y + 112),
+			dados["resumo"], 8, Color(MARFIM, 0.55))
+	if selecionado:
+		_texto(Vector2(r.position.x + r.size.x * 0.5, r.position.y + 124),
+				"▶", 9, AMBAR)
+
+
+func _dados_fase(n: int) -> Dictionary:
+	match n:
+		1:
+			return {"nome": "MARGENS DO RIO", "resumo": "nado • peixe • piranhas",
+					"cor": AGUA, "tema": "rio"}
+		2:
+			return {"nome": "GALHOS E MATA", "resumo": "esquiva • ariranhas • Sucuri",
+					"cor": FOLHA, "tema": "mata"}
+		_:
+			return {"nome": "O GRANDE LAGO", "resumo": "raízes • Colosso",
+					"cor": CORAL, "tema": "lagoo"}
+
+
+## Miniatura: um resumo desenhado do cenário de cada fase.
+func _miniatura_cenario(r: Rect2, numero: int, dados: Dictionary) -> void:
+	draw_rect(r, Color(dados["cor"], 0.28), true)
+	var c: Vector2 = r.position + r.size * 0.5
+	match numero:
+		1:
+			# faixas de água e margem
+			draw_rect(Rect2(r.position.x, r.position.y + 14, r.size.x, 12), Color(AGUA, 0.9), true)
+			draw_rect(Rect2(r.position.x, r.position.y + 32, r.size.x, 10), Color(AGUA, 0.6), true)
+			draw_circle(c + Vector2(-34, 4), 3.0, AMBAR)
+			draw_circle(c + Vector2(30, 10), 2.0, Color("#2F4F52"))
+		2:
+			# troncos e mata
+			for i in 5:
+				var x: float = r.position.x + 12 + i * 28
+				draw_rect(Rect2(x, r.position.y + 8, 6, r.size.y - 16),
+						Color("#4E3E2E", 0.9), true)
+				draw_circle(Vector2(x + 3, r.position.y + 12), 9.0, Color(FOLHA, 0.45))
+			draw_circle(c + Vector2(20, 8), 3.0, MARFIM)
+		3:
+			# lago com raízes atravessando
+			draw_rect(Rect2(r.position.x + 6, r.position.y + 6, r.size.x - 12, r.size.y - 12),
+					Color(AGUA, 0.85), true)
+			for i in 4:
+				var rr: float = 10.0 + fmod(tempo * 8.0 + i * 9.0, 26.0)
+				draw_arc(c, rr, 0, TAU, 20, Color(FOLHA, (1.0 - rr / 30.0) * 0.5), 1.0, true)
+			draw_rect(Rect2(r.position.x + 14, r.position.y + 10, 22, 6),
+					Color("#6B5D45"), true)
+			draw_rect(Rect2(r.position.x + 62, r.position.y + 34, 24, 6),
+					Color("#6B5D45"), true)
+			draw_circle(c + Vector2(-26, 16), 4.0, CORAL)
+
+
 func _desenhar_aprendizado() -> void:
 	var size := get_viewport_rect().size
 	draw_rect(Rect2(Vector2.ZERO, size), Color(NOITE, 0.94))

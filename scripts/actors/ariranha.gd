@@ -23,6 +23,7 @@ var _tempo: float = 0.0
 var _recarga: float = 0.0
 var _flash: float = 0.0
 var _olhar: Vector2 = Vector2.RIGHT
+var _percepcao = load("res://scripts/game/percepcao.gd")
 
 const NOITE := Color("#101D24")
 const CORAL := Color("#F87863")
@@ -53,7 +54,9 @@ func _physics_process(delta: float) -> void:
 	if _alvo == null:
 		_alvo = _achar_jogador()
 
-	if _alvo and global_position.distance_to(_alvo.global_position) <= raio_percepcao:
+	# CAMUFLAGEM: sem ver, volta a patrulhar em vez de caçar.
+	var ve: bool = _alvo != null and _percepcao.pode_ver(_alvo)
+	if _alvo and ve and global_position.distance_to(_alvo.global_position) <= raio_percepcao:
 		var dir: Vector2 = (_alvo.global_position - global_position).normalized()
 		_olhar = dir
 		velocity = dir * velocidade
@@ -72,6 +75,8 @@ func _physics_process(delta: float) -> void:
 
 func _morder() -> void:
 	if _recarga > 0.0 or _alvo == null:
+		return
+	if not _percepcao.pode_ver(_alvo):
 		return
 	_recarga = 1.3
 	var vitais := _alvo.get_node_or_null("Vitals")

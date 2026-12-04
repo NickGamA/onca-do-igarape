@@ -36,6 +36,7 @@ var _indo_para_b: bool = true
 var _recarga: float = 0.0
 var _flash: float = 0.0
 var _brilho: float = 0.0
+var _percepcao = load("res://scripts/game/percepcao.gd")
 
 const NOITE := Color("#101D24")
 const AGUA := Color("#0E5763")
@@ -106,6 +107,11 @@ func _patrulhar(_delta: float) -> void:
 
 func _olhar_para_o_jogador() -> void:
 	if _alvo == null or _recarga > 0.0:
+		return
+	# CAMUFLAGEM: ele não começa a carregar contra quem não vê.
+	# Isto NÃO interrompe uma carga já iniciada: o peixe é um animal que
+	# descarrega por reflexo — quem entrou no raio antes de sumir leva.
+	if not _percepcao.pode_ver(_alvo):
 		return
 	if global_position.distance_to(_alvo.global_position) <= raio_aviso:
 		estado = Estado.CARREGANDO

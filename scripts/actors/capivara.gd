@@ -24,6 +24,7 @@ var _tempo: float = 0.0
 var _flash: float = 0.0
 var _destino: Vector2 = Vector2.ZERO
 var _olhar: Vector2 = Vector2.RIGHT
+var _percepcao = load("res://scripts/game/percepcao.gd")
 
 const NOITE := Color("#101D24")
 const MARFIM := Color("#F4E8C9")
@@ -55,7 +56,7 @@ func _physics_process(delta: float) -> void:
 	if _alvo == null:
 		_alvo = _achar_jogador()
 
-	if _alvo:
+	if _alvo and _percepcao.pode_ver(_alvo):
 		var d: float = global_position.distance_to(_alvo.global_position)
 		if d <= raio_medo and not fugindo:
 			fugindo = true

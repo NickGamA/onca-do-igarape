@@ -29,6 +29,8 @@ const TELA_DERROTA := "derrota"
 const TELA_VITORIA := "vitoria"
 ## Aprendizado: a cena em que Luma descobre uma habilidade (E13).
 const TELA_APRENDIZADO := "aprendizado"
+## Escolha de fase: o jogador entra direto na fase que quiser (E13c).
+const TELA_FASES := "fases"
 
 ## Quantas vezes o jogador precisa apertar espaço na abertura (seção 4.1).
 const QUADROS_ABERTURA := 3
@@ -43,6 +45,13 @@ var abertura_ja_vista: bool = false
 var habilidade_aprendida: String = ""
 ## De onde voltar depois da cena de aprendizado.
 var _voltar_para: String = TELA_GAMEPLAY
+## Fase destacada na tela de escolha (0 = fase 1).
+var fase_escolhida: int = 0
+var _cima_antes: bool = false
+var _baixo_antes: bool = false
+
+## Quantas fases tem o jogo, para a tela e para a navegação.
+const TOTAL_FASES := 3
 
 var _jogo: Node2D
 var _camada_ui: CanvasLayer
@@ -114,6 +123,8 @@ func _aplicar_hover(indice: int) -> void:
 			_camada_ui.opcao_derrota = indice
 		TELA_VITORIA:
 			_camada_ui.opcao_vitoria = indice
+		TELA_FASES:
+			fase_escolhida = clampi(indice, 0, TOTAL_FASES - 1)
 
 
 ## Confirma a opção indicada, conforme a tela atual.
@@ -125,6 +136,8 @@ func _confirmar(indice: int) -> void:
 			acao_derrota("tentar" if indice == 0 else "menu")
 		TELA_VITORIA:
 			acao_vitoria("menu")
+		TELA_FASES:
+			_entrar_na_fase(clampi(indice, 1, TOTAL_FASES))
 
 
 ## Navegação por teclado: W/S e setas verticais andam pela lista.
@@ -152,6 +165,54 @@ func mover_selecao(direcao: int) -> void:
 			return
 	var atual: int = _camada_ui.get(prop)
 	_camada_ui.set(prop, (atual + direcao + total) % total)
+
+
+## Sobe e desce a lista de fases.
+func _navegar_fases() -> void:
+	# Detecção por BORDA, não por is_action_just_pressed().
+	#
+	# Motivo concreto: `just_pressed` vale para o frame de PROCESSO e é
+	# consumido uma vez; quando o teste roda em headless, o input de um frame
+	# já não é "recém-apertado" no seguinte e a navegação ficava surda. Guardar
+	# o estado do frame anterior e reagir à transição funciona nos dois modos e
+	# ainda impede repetição ao segurar a tecla.
+	var agora_cima: bool = Input.is_action_pressed("move_up")
+	var agora_baixo: bool = Input.is_action_pressed("move_down")
+	if agora_cima and not _cima_antes:
+		fase_escolhida = (fase_escolhida - 1 + TOTAL_FASES) % TOTAL_FASES
+	elif agora_baixo and not _baixo_antes:
+		fase_escolhida = (fase_escolhida + 1) % TOTAL_FASES
+	_cima_antes = agora_cima
+	_baixo_antes = agora_baixo
+
+
+## Entra na fase escolhida.
+##
+## Por que liberar as habilidades ao escolher uma fase direto: a escolha é uma
+## ferramenta de revisão e de teste — quem pula para a fase 2 quer ver a fase 2,
+## não repetir a busca da pedra. Cada fase desbloqueia o que ela mesma exige,
+## e o jogador que veio jogando normalmente já as tem.
+func _entrar_na_fase(numero: int) -> void:
+	var p: Node = get_tree().root.get_node_or_null("Progressao")
+	if p:
+		p.ir_para_fase(numero)
+		# o que cada fase PRECISA para ser jogável
+		if numero >= 1:
+			p.desbloquear("nado")
+		if numero >= 2:
+			p.desbloquear("camuflagem")
+			p.desbloquear("esquiva")
+	var ctrl := _achar("Controlador")
+	if ctrl and ctrl.has_method("_ao_mudar_fase"):
+		ctrl._ao_mudar_fase(numero)
+	checkpoint = Vector2.ZERO
+	_iniciar_jogo()
+
+
+## Volta à escolha de fase (chamada do painel e da vitória).
+func abrir_fases() -> void:
+	fase_escolhida = 0
+	ir_para(TELA_FASES)
 
 
 func _navegar_menu() -> void:
@@ -198,6 +259,12 @@ func _process(delta: float) -> void:
 				_avancar_abertura()
 			elif Input.is_action_just_pressed("ui_cancel"):
 				_pular_abertura()
+		TELA_FASES:
+			_navegar_fases()
+			if _confirmou():
+				_entrar_na_fase(fase_escolhida + 1)
+			elif Input.is_action_just_pressed("ui_cancel"):
+				ir_para(TELA_MENU)
 		TELA_MENU:
 			_navegar_menu()
 			# ESPAÇO NÃO confirma aqui: dodge_roll usa Espaço (TDE1, seção 5.2),
@@ -205,7 +272,9 @@ func _process(delta: float) -> void:
 			# mesmo toque iniciar o jogo E disparar a esquiva da Luma.
 			# Confirma com Enter, E ou clique.
 			if _confirmou():
-				acao_menu("jogar" if _camada_ui.opcao_menu == 0 else "habilidades")
+				acao_menu("jogar" if _camada_ui.opcao_menu == 0
+						else ("habilidades" if _camada_ui.opcao_menu == 1
+						else "fases"))
 			elif Input.is_action_just_pressed("toggle_skills"):
 				acao_menu("habilidades")
 		TELA_GAMEPLAY:
@@ -283,7 +352,7 @@ func _aplicar_estado() -> void:
 	# O motor pausa no painel e nas telas de resultado: é o que o documento
 	# pede ("pausa árvore de nós", "desativa processamento de input").
 	var pausar := tela_atual in [TELA_PAINEL, TELA_DERROTA, TELA_VITORIA,
-			TELA_APRENDIZADO]
+			TELA_APRENDIZADO, TELA_FASES]
 	# Pausa só o conteúdo do jogo. get_tree().paused = true congelaria a
 	# própria UI e o gerenciador, e o jogador não conseguiria sair da tela.
 	if _jogo:
@@ -297,6 +366,7 @@ func _aplicar_estado() -> void:
 		_camada_ui.mostrar_tela(tela_atual)
 	if _camada_ui is CanvasLayer:
 		_camada_ui.habilidade = habilidade_aprendida
+		_camada_ui.fase_escolhida = fase_escolhida
 
 
 func _avancar_abertura() -> void:
@@ -320,6 +390,8 @@ func acao_menu(qual: String) -> void:
 			_iniciar_jogo()
 		"habilidades":
 			ir_para(TELA_PAINEL)
+		"fases":
+			abrir_fases()
 
 
 func _iniciar_jogo() -> void:

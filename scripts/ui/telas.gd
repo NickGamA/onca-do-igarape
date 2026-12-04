@@ -25,6 +25,8 @@ var opcao_derrota: int = 0
 var opcao_vitoria: int = 0
 ## Habilidade em exibição na tela de aprendizado.
 var habilidade: String = ""
+## Fase destacada na tela de escolha de fase.
+var fase_escolhida: int = 0
 var _tempo: float = 0.0
 var _brilho: float = 0.0
 
@@ -77,6 +79,7 @@ func _sincronizar() -> void:
 		d.opcao_derrota = opcao_derrota
 		d.opcao_vitoria = opcao_vitoria
 		d.habilidade = habilidade
+		d.fase_escolhida = fase_escolhida
 		d.queue_redraw()
 
 
@@ -114,6 +117,17 @@ func opcao_no_ponto(ponto: Vector2) -> int:
 		r = Rect2(640.0 * 0.5 - 74, 360.0 * 0.46 - 13, 148, 26)
 		if r.has_point(ponto):
 			return 0
+	elif tela == "fases":
+		# os três cartões de escolha de fase
+		var largura := 168.0
+		var altura := 132.0
+		var espaco := 14.0
+		var total := 3 * largura + 2 * espaco
+		var x0 := (640.0 - total) * 0.5
+		for i in 3:
+			r = Rect2(x0 + i * (largura + espaco), 74.0, largura, altura)
+			if r.has_point(ponto):
+				return i + 1
 	return -1
 
 

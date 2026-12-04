@@ -37,6 +37,7 @@ var _angulo: float = 0.0
 var _recarga: float = 0.0
 var _flash: float = 0.0
 var _corpos: Array = []
+var _percepcao = load("res://scripts/game/percepcao.gd")
 
 const NOITE := Color("#101D24")
 const AGUA := Color("#0E5763")
@@ -87,11 +88,22 @@ func _physics_process(delta: float) -> void:
 			var alvo_pos: Vector2 = centro + Vector2(
 					cos(_angulo) * raio_ninho, sin(_angulo) * raio_ninho * 0.6)
 			velocity = (alvo_pos - global_position).normalized() * velocidade * 0.45
-			if _alvo and dist <= raio_percepcao:
+			# CAMUFLAGEM: um cardume caça imagem, não calor. Camuflada,
+			# Luma simplesmente não está lá para ele.
+			if _alvo and dist <= raio_percepcao and _percepcao.pode_ver(_alvo):
 				estado = Estado.PERSEGUINDO
 				_tempo_perseguindo = 0.0
 		Estado.PERSEGUINDO:
 			_tempo_perseguindo += delta
+			# sumiu da vista: o cardume DESISTE na hora, não fica mordendo
+			# o ar. É o que dá valor ao fôlego gasto.
+			if _alvo and not _percepcao.pode_ver(_alvo):
+				estado = Estado.DESISTINDO
+				_tempo = 0.0
+				velocity = Vector2.ZERO
+				move_and_slide()
+				queue_redraw()
+				return
 			if _alvo:
 				velocity = (_alvo.global_position - global_position).normalized() * velocidade
 			_morder()
@@ -116,6 +128,8 @@ func _physics_process(delta: float) -> void:
 
 func _morder() -> void:
 	if _recarga > 0.0 or _alvo == null:
+		return
+	if not _percepcao.pode_ver(_alvo):
 		return
 	if global_position.distance_to(_alvo.global_position) > raio_mordida:
 		return

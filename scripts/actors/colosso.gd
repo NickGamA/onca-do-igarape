@@ -69,6 +69,9 @@ var _submerso_alvo: Vector2 = Vector2.ZERO
 var _encadeado: bool = false
 var _semente: int = 424242
 var _ciclos: int = 0
+var _percepcao = load("res://scripts/game/percepcao.gd")
+## Último ponto em que ele SENTIU Luma. Contra camuflagem ele golpeia aqui.
+var _ultima_conhecida: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
@@ -173,7 +176,12 @@ func _verificar_fase() -> void:
 func _estado_observando(_delta: float) -> void:
 	if _jogador == null:
 		return
-	var para := _jogador.global_position - global_position
+	_atualizar_memoria()
+	# CAMUFLAGEM: ele não VÊ Luma escondida, mas sente a vibração da água e
+	# golpeia o último lugar onde ela esteve. Isso torna a camuflagem útil
+	# (o golpe cai atrás de quem se moveu) sem virar invencibilidade.
+	var alvo_pos: Vector2 = _percepcao.posicao_mira(_jogador, _ultima_conhecida)
+	var para := alvo_pos - global_position
 	var dist := para.length()
 
 	# Encara o jogador e se aproxima devagar. Nunca fica parado.
@@ -188,6 +196,12 @@ func _estado_observando(_delta: float) -> void:
 	if dist > raio_ameaca:
 		return
 	_escolher_ataque(dist)
+
+
+## Guarda onde ela está quando ele consegue senti-la.
+func _atualizar_memoria() -> void:
+	if _jogador != null and not _percepcao.camuflada(_jogador):
+		_ultima_conhecida = _jogador.global_position
 
 
 func _escolher_ataque(dist: float) -> void:
@@ -209,7 +223,8 @@ func _escolher_ataque(dist: float) -> void:
 	_tempo = 0.0
 	velocity = Vector2.ZERO
 	if _jogador:
-		_direcao = (_jogador.global_position - global_position).normalized()
+		var mira: Vector2 = _percepcao.posicao_mira(_jogador, _ultima_conhecida)
+		_direcao = (mira - global_position).normalized()
 	telegrafia_iniciada.emit(ataque_atual, _direcao)
 
 
@@ -228,7 +243,8 @@ func _iniciar_execucao() -> void:
 			var desvio := 40.0
 			if _semente % 2 == 0:
 				desvio = -40.0
-			_submerso_alvo = _jogador.global_position + Vector2(desvio, 0)
+			_submerso_alvo = _percepcao.posicao_mira(_jogador, _ultima_conhecida) \
+					+ Vector2(desvio, 0)
 
 
 func _estado_executando(delta: float) -> void:
@@ -257,7 +273,13 @@ func _estado_executando(delta: float) -> void:
 func _checar_acerto(raio: float) -> void:
 	if _ja_acertou or _jogador == null:
 		return
-	if global_position.distance_to(_jogador.global_position) > raio:
+	# A distância é medida contra a posição de MIRA. Quem saiu do lugar com a
+	# camuflagem ativa sai do golpe — que é a recompensa por ter se movido.
+	var mira: Vector2 = _percepcao.posicao_mira(_jogador, _ultima_conhecida)
+	if global_position.distance_to(mira) > raio:
+		return
+	if _percepcao.camuflada(_jogador) and \
+			global_position.distance_to(_jogador.global_position) > raio:
 		return
 	_ja_acertou = true
 	var vitais := _jogador.get_node_or_null("Vitals")
@@ -273,6 +295,7 @@ func _checar_acerto(raio: float) -> void:
 
 func _estado_submerso(delta: float) -> void:
 	velocity = Vector2.ZERO
+	_atualizar_memoria()
 	_tempo_submerso += delta
 	# afunda por 0,7 s e emerge no alvo, causando dano em área
 	if _tempo_submerso >= 0.7:

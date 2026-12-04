@@ -86,6 +86,10 @@ const T_RECUPERACAO_POS_CAPTURA := 2.5
 
 @export var vida_maxima: int = 18
 @export var dano_bote: int = 1
+var _percepcao = load("res://scripts/game/percepcao.gd")
+## Último ponto em que ela sentiu Luma. Ela caça pelo cheiro e pela vibração:
+## camuflada, mira aqui. Ver scripts/game/percepcao.gd.
+var _ultima_conhecida: Vector2 = Vector2.ZERO
 @export var raio_ameaca: float = 150.0
 
 var vida: int = 18
@@ -254,6 +258,8 @@ func _fase_telegrafia() -> void:
 
 
 func _fase_bote(_delta: float) -> void:
+	if _jogador != null and not _percepcao.camuflada(_jogador):
+		_ultima_conhecida = _jogador.global_position
 	var vel := VEL_ATAQUE_RAPIDO if ataque == Ataque.RAPIDO else VEL_BOTE
 	velocity = _direcao_bote * vel
 	var percorrido := global_position.distance_to(_origem_bote)
@@ -261,7 +267,10 @@ func _fase_bote(_delta: float) -> void:
 	# Um bote acerta UMA vez. Sem esta trava, o corpo parado sobre o jogador
 	# chamava receber_dano() a cada frame (3 frames = 3 de vida = morte), e
 	# era isso que parecia "hit kill" no bote.
-	if _jogador and not _ja_acertou_bote and global_position.distance_to(_jogador.global_position) < 24.0:
+	var mira: Vector2 = _percepcao.posicao_mira(_jogador, _ultima_conhecida) \
+			if _jogador else Vector2.ZERO
+	if _jogador and not _ja_acertou_bote and global_position.distance_to(mira) < 24.0 \
+			and global_position.distance_to(_jogador.global_position) < 26.0:
 		_ja_acertou_bote = true
 		var vitais := _jogador.get_node_or_null("Vitals")
 		if vitais and vitais.has_method("receber_dano"):
