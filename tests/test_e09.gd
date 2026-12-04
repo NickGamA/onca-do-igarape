@@ -156,6 +156,11 @@ func _init() -> void:
 	await process_frame
 	_checar(ui.opcao_menu == 1, "W/S e setas movem a seleção (0 -> 1)")
 
+	# E13c: o menu passou a ter 3 opções (JOGAR, HABILIDADES, ESCOLHER FASE).
+	# A navegação circular continua, mas o ciclo fecha no 3 e não no 2.
+	ger.mover_selecao(1)
+	await process_frame
+	_checar(ui.opcao_menu == 2, "chega à 3ª opção (ESCOLHER FASE)")
 	ger.mover_selecao(1)
 	await process_frame
 	_checar(ui.opcao_menu == 0, "a seleção volta ao início (circular)")

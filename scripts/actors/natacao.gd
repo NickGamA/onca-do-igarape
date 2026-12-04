@@ -114,9 +114,9 @@ func _physics_process(delta: float) -> void:
 	meio = novo_meio
 	submerso = meio != Meio.TERRA
 
-	# trava nos limites do mapa (nenhum tile tem colisão desde a E07)
-	if _nivel and _nivel.has_method("limitar"):
-		_player.global_position = _nivel.limitar(_player.global_position)
+	# A contenção nos limites saiu daqui: ela era feita só pela natação, e
+	# só quando esta achava o nó do mundo — ou seja, não existia na maior
+	# parte do tempo. Ficou no Player (luma.gd), que vale em todo caminho.
 
 	if submerso:
 		_tempo_na_agua += delta

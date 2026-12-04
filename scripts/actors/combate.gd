@@ -97,6 +97,9 @@ func _physics_process(delta: float) -> void:
 	if _player:
 		_player.velocity = deslocamento / maxf(delta, 0.0001)
 		_player.move_and_slide()
+		# a esquiva e o avanço do golpe também não podem sair do mapa
+		if _player.has_method("conter_no_mapa"):
+			_player.conter_no_mapa()
 
 
 func _ler_entrada(delta: float) -> void:

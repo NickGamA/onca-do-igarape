@@ -149,6 +149,102 @@ func _init() -> void:
 	_checar(f1 != null and f1.visible, "Fase1 montada e visível")
 	_checar(not jogo.get_node("Fases/Fase3").visible, "Fase3 desligada")
 
+	# ---------------- RELATO DA HELEN ----------------
+	print("\n --- nao conseguia selecionar a fase ---")
+
+	# 1. o MENU tem 3 opcoes e a terceira e alcancavel
+	ger.ir_para("menu")
+	await create_timer(0.4).timeout
+	_checar(ger._camada_ui != null, "camada de UI disponivel")
+	ger._camada_ui.opcao_menu = 0
+	ger.mover_selecao(1)
+	_checar(ger._camada_ui.opcao_menu == 1, "menu: desce para HABILIDADES")
+	ger.mover_selecao(1)
+	_checar(ger._camada_ui.opcao_menu == 2, "menu: desce para ESCOLHER FASE (3a opcao)")
+	ger.mover_selecao(1)
+	_checar(ger._camada_ui.opcao_menu == 0, "menu: volta ao topo (circular)")
+
+	# 2. escolher a fase pelo menu abre a tela
+	ger.acao_menu("fases")
+	await create_timer(0.4).timeout
+	_checar(ger.tela_atual == "fases", "menu leva a tela de fases")
+
+	# 3. o CLIQUE na tela de fases funciona (era o que nao abria)
+	var cartao2 := Vector2(640.0 * 0.5, 74.0 + 66.0)   # centro do cartao do meio
+	var indice_clique: int = ger._camada_ui.opcao_no_ponto(cartao2)
+	_checar(indice_clique == 2, "clique no cartao do meio aponta a fase 2 (obtido %d)" % indice_clique)
+
+	# 4. confirmar pela funcao que o clique usa
+	ger._confirmar(2)
+	for _i in 10:
+		await process_frame
+	_checar(prog.fase_atual == 2, "confirmar o cartao 2 entra na fase 2")
+
+	# 5. ENTER tambem escolhe
+	ger.acao_menu("fases")
+	await create_timer(0.4).timeout
+	ger.fase_escolhida = 2
+	ger._confirmar_fase_escolhida()
+	for _i in 10:
+		await process_frame
+	_checar(prog.fase_atual == 3, "ENTER no cartao 3 entra na fase 3")
+
+	# ---------------- BORDAS DO MAPA ----------------
+	print("\n --- Luma nao pode sair da tela ---")
+	ger._entrar_na_fase(1)
+	for _i in 10:
+		await process_frame
+	var mundo = jogo.get_node("Mundo")
+	var mapa = mundo.mapa_de(1)
+	var largura_px: float = mapa[0].length() * 32.0
+	var altura_px: float = mapa.size() * 32.0
+	_checar(mundo.has_method("limitar"), "o mundo sabe limitar a posicao")
+
+	# canto superior esquerdo, andando para fora
+	pl.global_position = Vector2(60, 60)
+	await physics_frame
+	for _i in 90:
+		Input.action_press("move_left")
+		Input.action_press("move_up")
+		await physics_frame
+	Input.action_release("move_left")
+	Input.action_release("move_up")
+	await physics_frame
+	_checar(pl.global_position.x >= 0.0 and pl.global_position.y >= 0.0,
+			"nao sai pelo canto superior esquerdo (%.0f, %.0f)" % [pl.global_position.x, pl.global_position.y])
+
+	# canto inferior direito
+	pl.global_position = Vector2(largura_px - 60, altura_px - 60)
+	await physics_frame
+	for _i in 90:
+		Input.action_press("move_right")
+		Input.action_press("move_down")
+		await physics_frame
+	Input.action_release("move_right")
+	Input.action_release("move_down")
+	await physics_frame
+	_checar(pl.global_position.x <= largura_px and pl.global_position.y <= altura_px,
+			"nao sai pelo canto inferior direito (%.0f <= %.0f, %.0f <= %.0f)" % [
+				pl.global_position.x, largura_px, pl.global_position.y, altura_px])
+
+	# a esquiva tambem nao pode furar a borda (o Combate move o corpo)
+	pl.global_position = Vector2(40, altura_px * 0.5)
+	await physics_frame
+	prog.desbloquear("esquiva")
+	pl.trava_input = 0.0
+	pl.get_node("Vitals").folego = 100.0
+	for _i in 20:
+		Input.action_press("move_left")
+		await physics_frame
+	Input.action_release("move_left")
+	Input.action_press("dodge_roll")
+	await physics_frame; await physics_frame
+	Input.action_release("dodge_roll")
+	for _i in 25:
+		await physics_frame
+	_checar(pl.global_position.x >= 0.0,
+			"esquiva nao atravessa a borda esquerda (x=%.0f)" % pl.global_position.x)
+
 	_finalizar()
 
 

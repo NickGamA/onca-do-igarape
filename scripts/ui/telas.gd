@@ -101,7 +101,7 @@ func opcao_no_ponto(ponto: Vector2) -> int:
 	var y := 0.0
 	if tela == "menu":
 		y = 360.0 * 0.52
-		for i in 2:
+		for i in 3:              # JOGAR, HABILIDADES, ESCOLHER FASE
 			r = Rect2(640.0 * 0.5 - 78, y - 13, 156, 26)
 			if r.has_point(ponto):
 				return i

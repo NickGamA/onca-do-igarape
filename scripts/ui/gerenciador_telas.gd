@@ -157,6 +157,7 @@ func mover_selecao(direcao: int) -> void:
 	match tela_atual:
 		TELA_MENU:
 			prop = "opcao_menu"
+			total = 3          # JOGAR, HABILIDADES, ESCOLHER FASE
 		TELA_DERROTA:
 			prop = "opcao_derrota"
 		TELA_VITORIA:
@@ -168,6 +169,11 @@ func mover_selecao(direcao: int) -> void:
 
 
 ## Sobe e desce a lista de fases.
+## Confirma a fase destacada. Enter, E ou clique.
+func _confirmar_fase_escolhida() -> void:
+	_entrar_na_fase(fase_escolhida + 1)
+
+
 func _navegar_fases() -> void:
 	# Detecção por BORDA, não por is_action_just_pressed().
 	#
@@ -216,10 +222,16 @@ func abrir_fases() -> void:
 
 
 func _navegar_menu() -> void:
-	if Input.is_action_just_pressed("move_up"):
+	# Borda, não just_pressed: em headless o just_pressed se perde entre
+	# frames e o menu ficava surdo. O mesmo vale para a tela de fases.
+	var cima: bool = Input.is_action_pressed("move_up")
+	var baixo: bool = Input.is_action_pressed("move_down")
+	if cima and not _cima_antes:
 		mover_selecao(-1)
-	elif Input.is_action_just_pressed("move_down"):
+	elif baixo and not _baixo_antes:
 		mover_selecao(1)
+	_cima_antes = cima
+	_baixo_antes = baixo
 
 
 func _achar(nome: String) -> Node:
@@ -244,7 +256,7 @@ func _process(delta: float) -> void:
 	# fazendo a Luma esquivar ao entrar no jogo, mesmo depois de eu trocar
 	# a confirmação do menu para Enter.
 	if _camada_ui and _camada_ui.has_method("opcao_no_ponto") \
-			and tela_atual in [TELA_MENU, TELA_DERROTA, TELA_VITORIA]:
+			and tela_atual in [TELA_MENU, TELA_DERROTA, TELA_VITORIA, TELA_FASES]:
 		var ponto := _camada_ui.get_viewport().get_mouse_position()
 		var sob: int = _camada_ui.opcao_no_ponto(ponto)
 		if sob >= 0:

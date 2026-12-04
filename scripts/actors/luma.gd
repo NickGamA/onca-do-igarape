@@ -88,6 +88,7 @@ func _physics_process(delta: float) -> void:
 		velocity = velocity.move_toward(Vector2.ZERO, desaceleracao * delta)
 		_animar("idle", _ultima_direcao)
 		move_and_slide()
+		conter_no_mapa()
 		return
 
 	if _combate and _combate.ocupado:
@@ -122,6 +123,34 @@ func _physics_process(delta: float) -> void:
 		_animar("idle", _ultima_direcao)
 
 	move_and_slide()
+	conter_no_mapa()
+
+
+## Mantém o corpo dentro do mapa.
+##
+## Por que no Player e não no mapa: a contenção precisa valer em TODO caminho
+## de movimento — andar, atacar (o Combate move o corpo), esquiva, empurrão de
+## dano. Feita no mapa, cada um desses precisaria lembrar de chamá-la, e é
+## exatamente assim que o bug aparece: era só a natação que chamava, e só
+## quando ela achava o nó do mundo.
+##
+## Margem de 10 px: o sprite tem 48x48 mas a colisão fica baixa nos pés; 10 px
+## impede que a colisão encoste na borda do mundo e serve para os dois.
+func conter_no_mapa() -> void:
+	var m := _achar_mundo()
+	if m == null or not m.has_method("limitar"):
+		return
+	global_position = m.limitar(global_position)
+
+
+func _achar_mundo() -> Node:
+	var atual: Node = get_parent()
+	while atual != null:
+		var m := atual.get_node_or_null("Mundo")
+		if m != null:
+			return m
+		atual = atual.get_parent()
+	return null
 
 
 func _direcao_de(entrada: Vector2) -> String:
