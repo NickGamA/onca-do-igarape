@@ -131,7 +131,9 @@ func _aplicar_hover(indice: int) -> void:
 func _confirmar(indice: int) -> void:
 	match tela_atual:
 		TELA_MENU:
-			acao_menu("jogar" if indice == 0 else "habilidades")
+			# Três opções: 0 JOGAR, 1 HABILIDADES, 2 ESCOLHER FASE.
+			acao_menu("jogar" if indice == 0
+					else ("habilidades" if indice == 1 else "fases"))
 		TELA_DERROTA:
 			acao_derrota("tentar" if indice == 0 else "menu")
 		TELA_VITORIA:
@@ -234,6 +236,21 @@ func _navegar_menu() -> void:
 	_baixo_antes = baixo
 
 
+## Zera o movimento do Player enquanto uma tela está aberta.
+##
+## As telas de menu e de escolha de fase são desenhadas sobre o mundo, e o
+## Player continua processando por baixo. Sem isto, cada seta apertada para
+## navegar a lista movia Luma para o lado.
+func _parar_jogador() -> void:
+	var pl := _achar("Player")
+	if pl == null:
+		return
+	if "velocity" in pl:
+		pl.velocity = Vector2.ZERO
+	if "trava_input" in pl and pl.trava_input < 0.1:
+		pl.trava_input = 0.1
+
+
 func _achar(nome: String) -> Node:
 	if _jogo and _jogo.has_node(nome):
 		return _jogo.get_node(nome)
@@ -242,6 +259,17 @@ func _achar(nome: String) -> Node:
 
 func _process(delta: float) -> void:
 	_tempo_tela += delta
+
+	# O destaque da tela de fases precisa chegar à camada de desenho TODO
+	# frame, não só na troca de tela.
+	#
+	# Este era o bug relatado: fase_escolhida mudava no gerenciador quando o
+	# jogador apertava ↓, mas a camada só era atualizada em _aplicar_estado(),
+	# que roda apenas em ir_para(). Resultado: a seleção mudava no código e a
+	# tela seguia mostrando a FASE 1 em destaque — o jogador apertava Enter
+	# sem nunca ter visto outra opção e caía sempre na primeira fase.
+	if _camada_ui:
+		_camada_ui.fase_escolhida = fase_escolhida
 
 	# Trava de transição: nenhuma ação de tela é aceita nos primeiros 0,25 s
 	# depois de uma troca. É o que impede o toque que confirmou o menu de
@@ -272,12 +300,17 @@ func _process(delta: float) -> void:
 			elif Input.is_action_just_pressed("ui_cancel"):
 				_pular_abertura()
 		TELA_FASES:
+			# A Luma continua no mundo por baixo desta tela. Sem congelar o
+			# movimento, as setas que navegam a lista também faziam ela andar —
+			# e a fase abria com a onça já longe do ponto de partida.
+			_parar_jogador()
 			_navegar_fases()
 			if _confirmou():
 				_entrar_na_fase(fase_escolhida + 1)
 			elif Input.is_action_just_pressed("ui_cancel"):
 				ir_para(TELA_MENU)
 		TELA_MENU:
+			_parar_jogador()
 			_navegar_menu()
 			# ESPAÇO NÃO confirma aqui: dodge_roll usa Espaço (TDE1, seção 5.2),
 			# e a ação "ui_accept" do Godot também. Confirmar com Espaço fazia o

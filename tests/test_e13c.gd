@@ -245,6 +245,56 @@ func _init() -> void:
 	_checar(pl.global_position.x >= 0.0,
 			"esquiva nao atravessa a borda esquerda (x=%.0f)" % pl.global_position.x)
 
+	# ---------------- O BUG RELATADO PELA HELEN ----------------
+	# "joga direto para a primeira fase sem opção de escolha das outras duas"
+	print("\n --- o destaque PRECISA aparecer na tela ---")
+	ger.ir_para("menu")
+	await create_timer(0.4).timeout
+	ger.abrir_fases()
+	await create_timer(0.4).timeout
+
+	var desenho = ger._camada_ui.get_node_or_null("Desenho")
+	_checar(desenho != null, "camada de desenho existe")
+	_checar(desenho.fase_escolhida == 0, "tela começa destacando a fase 1")
+
+	# ↓ uma vez: o DESTAQUE NA TELA tem de mudar, não só a variável
+	Input.action_press("move_down")
+	await create_timer(0.12).timeout
+	Input.action_release("move_down")
+	await create_timer(0.12).timeout
+	_checar(ger.fase_escolhida == 1, "gerenciador: seleção foi para a fase 2")
+	_checar(desenho.fase_escolhida == 1,
+			"A TELA mostra o destaque na fase 2 (era o bug: ficava em 0 = %d)"
+			% desenho.fase_escolhida)
+
+	# ↓ de novo
+	Input.action_press("move_down")
+	await create_timer(0.12).timeout
+	Input.action_release("move_down")
+	await create_timer(0.12).timeout
+	_checar(desenho.fase_escolhida == 2, "a tela acompanha até a fase 3")
+
+	# e ENTER entra na fase que está DESTACADA (a 3), não na 1
+	ger._confirmar_fase_escolhida()
+	for _i in 10:
+		await process_frame
+	_checar(prog.fase_atual == 3,
+			"ENTER entra na fase DESTACADA (fase %d), não na primeira" % prog.fase_atual)
+	_checar(jogo.get_node("Fases/Fase3").visible, "Fase3 é a que está rodando")
+
+	# a Luma não pode ter andado enquanto a tela estava aberta
+	ger.abrir_fases()
+	await create_timer(0.4).timeout
+	var pos_antes = pl.global_position
+	for _i in 30:
+		Input.action_press("move_down")
+		await process_frame
+	Input.action_release("move_down")
+	await create_timer(0.2).timeout
+	_checar(pl.global_position.distance_to(pos_antes) < 4.0,
+			"navegar a lista NÃO move a Luma (%.1f px)" %
+			pl.global_position.distance_to(pos_antes))
+
 	_finalizar()
 
 
