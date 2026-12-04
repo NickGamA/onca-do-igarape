@@ -48,6 +48,14 @@ var _voltar_para: String = TELA_GAMEPLAY
 ## Fase destacada na tela de escolha (0 = fase 1).
 var fase_escolhida: int = 0
 var _cima_antes: bool = false
+var _esc_antes: bool = false
+var _tab_antes: bool = false
+## Opção destacada na tela de pausa (o antigo painel de habilidades).
+##  0 CONTINUAR · 1 HABILIDADES · 2 ESCOLHER FASE · 3 MENU PRINCIPAL
+var opcao_pausa: int = 0
+
+## Itens da tela de pausa, na ordem em que aparecem.
+const MENU_PAUSA := ["continuar", "habilidades", "fases", "menu"]
 var _baixo_antes: bool = false
 
 ## Quantas fases tem o jogo, para a tela e para a navegação.
@@ -125,6 +133,9 @@ func _aplicar_hover(indice: int) -> void:
 			_camada_ui.opcao_vitoria = indice
 		TELA_FASES:
 			fase_escolhida = clampi(indice, 0, TOTAL_FASES - 1)
+		TELA_PAINEL:
+			if not mostrar_habilidades:
+				opcao_pausa = clampi(indice, 0, MENU_PAUSA.size() - 1)
 
 
 ## Confirma a opção indicada, conforme a tela atual.
@@ -140,6 +151,11 @@ func _confirmar(indice: int) -> void:
 			acao_vitoria("menu")
 		TELA_FASES:
 			_entrar_na_fase(clampi(indice, 1, TOTAL_FASES))
+		TELA_PAINEL:
+			if mostrar_habilidades:
+				mostrar_habilidades = false   # clique fecha as habilidades
+			else:
+				acao_pausa(MENU_PAUSA[clampi(indice, 0, MENU_PAUSA.size() - 1)])
 
 
 ## Navegação por teclado: W/S e setas verticais andam pela lista.
@@ -223,6 +239,65 @@ func abrir_fases() -> void:
 	ir_para(TELA_FASES)
 
 
+## Sobe e desce as opções da pausa. Borda, não just_pressed (ver menu).
+func _navegar_pausa() -> void:
+	var cima: bool = Input.is_action_pressed("move_up")
+	var baixo: bool = Input.is_action_pressed("move_down")
+	if cima and not _cima_antes:
+		opcao_pausa = (opcao_pausa - 1 + MENU_PAUSA.size()) % MENU_PAUSA.size()
+	elif baixo and not _baixo_antes:
+		opcao_pausa = (opcao_pausa + 1) % MENU_PAUSA.size()
+	_cima_antes = cima
+	_baixo_antes = baixo
+
+
+## Executa a opção escolhida na pausa.
+func acao_pausa(qual: String) -> void:
+	match qual:
+		"continuar":
+			ir_para(TELA_GAMEPLAY)
+		"habilidades":
+			mostrar_habilidades = true
+		"fases":
+			abrir_fases()
+		"menu":
+			voltar_ao_menu()
+
+
+## Volta ao menu principal descartando o que estava em jogo.
+##
+## Por que recomeçar a fase: o menu é ponto de partida, não pausa. Se o
+## jogador sair no meio de uma luta com metade da vida e voltar por "JOGAR",
+## ele espera começar de novo — não ressuscitar sangrando no lugar onde parou.
+## A progressão (habilidades e fase) é preservada; o posicionamento não.
+func voltar_ao_menu() -> void:
+	var pl := _achar("Player")
+	if pl:
+		var vitais := pl.get_node_or_null("Vitals")
+		if vitais:
+			vitais.vida = vitais.vida_maxima
+			vitais.folego = vitais.folego_maximo
+			vitais.emitir_tudo()
+		if "presa" in pl:
+			pl.presa = false
+		if "trava_input" in pl:
+			pl.trava_input = 0.3
+		# Devolve ao início da fase: sair da pausa deixando Luma no meio do
+		# rio fazia ela continuar nadando (e gastando fôlego) atrás do menu.
+		var inicio := _ponto_inicial_da_fase()
+		if inicio != Vector2.ZERO:
+			pl.global_position = inicio
+	checkpoint = Vector2.ZERO
+	opcao_pausa = 0
+	mostrar_habilidades = false
+	ir_para(TELA_MENU)
+
+
+## Verdadeiro quando a tela de pausa está mostrando o painel de habilidades
+## em vez do menu de opções.
+var mostrar_habilidades: bool = false
+
+
 func _navegar_menu() -> void:
 	# Borda, não just_pressed: em headless o just_pressed se perde entre
 	# frames e o menu ficava surdo. O mesmo vale para a tela de fases.
@@ -270,6 +345,8 @@ func _process(delta: float) -> void:
 	# sem nunca ter visto outra opção e caía sempre na primeira fase.
 	if _camada_ui:
 		_camada_ui.fase_escolhida = fase_escolhida
+		_camada_ui.opcao_pausa = opcao_pausa
+		_camada_ui.mostrar_habilidades = mostrar_habilidades
 
 	# Trava de transição: nenhuma ação de tela é aceita nos primeiros 0,25 s
 	# depois de uma troca. É o que impede o toque que confirmou o menu de
@@ -323,12 +400,28 @@ func _process(delta: float) -> void:
 			elif Input.is_action_just_pressed("toggle_skills"):
 				acao_menu("habilidades")
 		TELA_GAMEPLAY:
-			if Input.is_action_just_pressed("toggle_skills"):
-				ir_para(TELA_PAINEL)
+			var tab_g: bool = Input.is_action_pressed("toggle_skills")
+			if tab_g and not _tab_antes:
+				_tab_antes = true
+				abrir_pausa()
+				return
+			_tab_antes = tab_g
 		TELA_PAINEL:
-			if (Input.is_action_just_pressed("toggle_skills")
-					or Input.is_action_just_pressed("ui_cancel")):
+			_parar_jogador()
+			_navegar_pausa()
+			# Tab ou Esc fecham direto: sair da pausa não deveria exigir
+			# navegar até "continuar".
+			var tab: bool = Input.is_action_pressed("toggle_skills")
+			var esc: bool = Input.is_action_pressed("ui_cancel")
+			if (tab and not _tab_antes) or (esc and not _esc_antes):
+				_esc_antes = esc
+				_tab_antes = tab
 				ir_para(TELA_GAMEPLAY)
+				return
+			_esc_antes = esc
+			_tab_antes = tab
+			if _confirmou():
+				acao_pausa(MENU_PAUSA[opcao_pausa])
 		TELA_DERROTA:
 			_navegar_vertical("opcao_derrota", 2)
 			if _confirmou():
@@ -352,8 +445,18 @@ func avancar_abertura() -> void:
 	_avancar_abertura()
 
 
+## Abre a pausa no menu de opções (não direto nas habilidades).
+func abrir_pausa() -> void:
+	if tela_atual in [TELA_GAMEPLAY, TELA_MENU]:
+		opcao_pausa = 0
+		mostrar_habilidades = false
+		ir_para(TELA_PAINEL)
+
+
 func abrir_painel() -> void:
+	# Mantido para quem já chamava: abre direto nas habilidades.
 	if tela_atual == TELA_GAMEPLAY or tela_atual == TELA_MENU:
+		mostrar_habilidades = true
 		ir_para(TELA_PAINEL)
 
 
@@ -412,6 +515,8 @@ func _aplicar_estado() -> void:
 	if _camada_ui is CanvasLayer:
 		_camada_ui.habilidade = habilidade_aprendida
 		_camada_ui.fase_escolhida = fase_escolhida
+		_camada_ui.opcao_pausa = opcao_pausa
+		_camada_ui.mostrar_habilidades = mostrar_habilidades
 
 
 func _avancar_abertura() -> void:
@@ -447,8 +552,15 @@ func _iniciar_jogo() -> void:
 		pl_trava.trava_input = 0.45
 
 	var pl := _achar("Player")
-	if pl and checkpoint != Vector2.ZERO:
-		pl.global_position = checkpoint
+	if pl:
+		# checkpoint (meio da fase) tem prioridade; senão, o início da fase.
+		# Sem o segundo caso, "continuar" e "recomeçar" ficavam iguais: a
+		# Luma voltava no lugar onde o jogador parou.
+		var destino: Vector2 = checkpoint
+		if destino == Vector2.ZERO:
+			destino = _ponto_inicial_da_fase()
+		if destino != Vector2.ZERO:
+			pl.global_position = destino
 	# garante vida e fôlego cheios ao entrar
 	if pl:
 		var vitais := pl.get_node_or_null("Vitals")
@@ -459,6 +571,16 @@ func _iniciar_jogo() -> void:
 			if "presa" in pl:
 				pl.presa = false
 	ir_para(TELA_GAMEPLAY)
+
+
+## Onde começa a fase ativa, segundo o próprio nó da fase.
+func _ponto_inicial_da_fase() -> Vector2:
+	var ctrl := _achar("Controlador")
+	if ctrl and ctrl.has_method("fase_ativa"):
+		var f: Node = ctrl.fase_ativa()
+		if f and "ponto_inicial" in f:
+			return f.ponto_inicial
+	return Vector2.ZERO
 
 
 func acao_derrota(qual: String) -> void:

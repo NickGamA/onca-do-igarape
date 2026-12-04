@@ -27,6 +27,10 @@ var opcao_vitoria: int = 0
 var habilidade: String = ""
 ## Fase destacada na tela de escolha de fase.
 var fase_escolhida: int = 0
+## Opção destacada no menu de pausa.
+var opcao_pausa: int = 0
+## A pausa está mostrando o painel de habilidades?
+var mostrar_habilidades: bool = false
 var _tempo: float = 0.0
 var _brilho: float = 0.0
 
@@ -80,6 +84,8 @@ func _sincronizar() -> void:
 		d.opcao_vitoria = opcao_vitoria
 		d.habilidade = habilidade
 		d.fase_escolhida = fase_escolhida
+		d.opcao_pausa = opcao_pausa
+		d.mostrar_habilidades = mostrar_habilidades
 		d.queue_redraw()
 
 
@@ -117,6 +123,14 @@ func opcao_no_ponto(ponto: Vector2) -> int:
 		r = Rect2(640.0 * 0.5 - 74, 360.0 * 0.46 - 13, 148, 26)
 		if r.has_point(ponto):
 			return 0
+	elif tela == "painel" and not mostrar_habilidades:
+		# quatro opções do menu de pausa
+		var base: float = 360.0 * 0.42
+		for i in 4:
+			r = Rect2(640.0 * 0.5 - 90, base + i * 30.0 - 13, 180, 26)
+			if r.has_point(ponto):
+				return i
+		return -1
 	elif tela == "fases":
 		# os três cartões de escolha de fase
 		var largura := 168.0

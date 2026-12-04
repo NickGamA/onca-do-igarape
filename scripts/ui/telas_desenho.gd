@@ -25,6 +25,10 @@ var opcao_vitoria: int = 0
 var habilidade: String = ""
 ## Fase destacada na tela de escolha de fase.
 var fase_escolhida: int = 0
+## Opção destacada no menu de pausa.
+var opcao_pausa: int = 0
+## A pausa está mostrando o painel de habilidades (sub-tela)?
+var mostrar_habilidades: bool = false
 
 
 func _ready() -> void:
@@ -38,7 +42,10 @@ func _draw() -> void:
 		"menu":
 			_desenhar_menu()
 		"painel":
-			_desenhar_painel()
+			if mostrar_habilidades:
+				_desenhar_habilidades()
+			else:
+				_desenhar_pausa()
 		"derrota":
 			_desenhar_derrota()
 		"vitoria":
@@ -204,9 +211,50 @@ func _desenhar_menu() -> void:
 
 # -------------------------------------------------------------- painel
 
-func _desenhar_painel() -> void:
-	# A seção 4.4 pede painel escurecido a 85% de opacidade sobre o jogo.
-	draw_rect(Rect2(Vector2.ZERO, size), Color(NOITE, 0.86), true)
+## PAUSA (E14): o menu que o jogador abre no meio da fase.
+##
+## Antes esta tela era só o painel de habilidades. Vira pausa porque o jogo
+## tem fases longas: sem um caminho de saída, quem queria parar precisava
+## fechar o jogo. As habilidades continuam aqui, como uma opção.
+func _desenhar_pausa() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(NOITE, 0.78), true)
+
+	_texto(Vector2(size.x * 0.5, 74), "PAUSA", 22, AMBAR)
+	_texto(Vector2(size.x * 0.5, 92),
+			"fase %d" % _fase_do_jogo(), 10, Color(MARFIM, 0.6))
+
+	var opcoes := [["CONTINUAR", "volta para onde parou"],
+			["HABILIDADES", "o que Luma já sabe fazer"],
+			["ESCOLHER FASE", "ir direto a outra fase"],
+			["MENU PRINCIPAL", "sair e recomeçar a fase"]]
+	var y := size.y * 0.42
+	for i in opcoes.size():
+		var sel: bool = i == opcao_pausa
+		if sel:
+			# a barra de destaque é o que diz onde o Enter vai cair
+			draw_rect(Rect2(size.x * 0.5 - 100, y - 13, 200, 26),
+					Color(AMBAR, 0.16), true)
+			draw_rect(Rect2(size.x * 0.5 - 100, y - 13, 200, 26),
+					Color(AMBAR, 0.65), false, 1.0)
+		_texto(Vector2(size.x * 0.5, y - 4), opcoes[i][0], 12,
+				MARFIM if sel else Color(MARFIM, 0.55))
+		_texto(Vector2(size.x * 0.5, y + 7), opcoes[i][1], 8,
+				Color(MARFIM, 0.45))
+		y += 30.0
+
+	_texto(Vector2(size.x * 0.5, size.y - 20),
+			"↑↓  escolher        ENTER  confirmar        ESC/TAB  continuar", 9,
+			Color(MARFIM, 0.55))
+
+
+func _fase_do_jogo() -> int:
+	var p := get_tree().root.get_node_or_null("Progressao")
+	return int(p.fase_atual) if p else 1
+
+
+func _desenhar_habilidades() -> void:
+	# A seção 4.4 pede painel escurecido sobre o jogo.
+	draw_rect(Rect2(Vector2.ZERO, size), Color(NOITE, 0.90), true)
 
 	_texto(Vector2(size.x * 0.5, 40), "HABILIDADES INSTINTIVAS", 15, AMBAR)
 	draw_line(Vector2(size.x * 0.5 - 120, 48), Vector2(size.x * 0.5 + 120, 48),

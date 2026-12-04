@@ -23,6 +23,9 @@ const LADO := 32
 var _nos: Array[Node] = []
 ## Já montou alguma vez? O Controlador usa para não montar duas vezes.
 var montada: bool = false
+## Onde Luma nasce nesta fase. O menu usa isto ao recomeçar, para ela não
+## voltar no lugar exato onde o jogador parou.
+var ponto_inicial: Vector2 = Vector2.ZERO
 
 @export var tilemap_path: NodePath = ^"../TileMapLayer"
 
@@ -97,6 +100,7 @@ func _limpar() -> void:
 
 
 func _posicionar_jogador(raiz: Node, pos: Vector2) -> void:
+	ponto_inicial = pos
 	var pl := raiz.get_node_or_null("Player")
 	if pl:
 		pl.global_position = pos
