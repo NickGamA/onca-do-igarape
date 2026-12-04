@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/main.tscn" id="1_jogo"]
 [ext_resource type="Script" path="res://scripts/ui/gerenciador_telas.gd" id="2_ger"]
 [ext_resource type="PackedScene" path="res://scenes/ui/telas.tscn" id="3_telas"]
 [ext_resource type="Script" path="res://scripts/ui/intro_fase.gd" id="4_intro"]
+[ext_resource type="Script" path="res://scripts/ui/creditos.gd" id="5_cred"]
 
 [node name="Root" type="Node"]
 
@@ -21,6 +22,16 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("4_intro")
+
+[node name="Creditos" type="CanvasLayer" parent="."]
+layer = 130
+visible = false
+
+[node name="Tela" type="Control" parent="Creditos"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+script = ExtResource("5_cred")
 
 [node name="Gerenciador" type="Node" parent="."]
 process_mode = 3

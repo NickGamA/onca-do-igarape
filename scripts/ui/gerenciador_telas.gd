@@ -94,6 +94,12 @@ func _ready() -> void:
 		if vitais and vitais.has_signal("morreu"):
 			vitais.morreu.connect(_ao_morrer)
 
+	# créditos: o letreiro avisa quando o jogador confirma no fim
+	var cred_ctl := _raiz.get_node_or_null("Creditos/Tela")
+	if cred_ctl and cred_ctl.has_signal("pediu_menu"):
+		if not cred_ctl.pediu_menu.is_connected(_ao_pedir_menu_nos_creditos):
+			cred_ctl.pediu_menu.connect(_ao_pedir_menu_nos_creditos)
+
 	# a abertura de fase é um Control dentro de um CanvasLayer próprio
 	var intro_ctl := _raiz.get_node_or_null("IntroFase/Tela")
 	if intro_ctl and intro_ctl.has_signal("terminou"):
@@ -427,8 +433,10 @@ func _process(delta: float) -> void:
 			elif Input.is_action_just_pressed("ui_cancel"):
 				acao_derrota("menu")
 		TELA_VITORIA:
-			if _confirmou():
-				acao_vitoria("menu")
+			# Quem controla é o Control dos créditos: ele segura o Enter para
+			# acelerar o letreiro e só pede o menu quando acaba. Aqui nada a
+			# fazer, senão o jogador pularia a cena sem ler.
+			_parar_jogador()
 		TELA_ABERTURA_FASE:
 			# Quem fecha é o próprio Control, que emite `terminou`.
 			_parar_jogador()
@@ -570,6 +578,12 @@ func _aplicar_estado() -> void:
 	var intro := _raiz.get_node_or_null("IntroFase")
 	if intro:
 		intro.visible = tela_atual == TELA_ABERTURA_FASE
+
+	# a cena de créditos cobre tudo na vitória
+	var cred := _raiz.get_node_or_null("Creditos")
+	if cred:
+		cred.visible = tela_atual == TELA_VITORIA
+
 	if _camada_ui is CanvasLayer:
 		_camada_ui.habilidade = habilidade_aprendida
 		_camada_ui.fase_escolhida = fase_escolhida
@@ -649,6 +663,11 @@ func acao_derrota(qual: String) -> void:
 			ir_para(TELA_MENU)
 
 
+## O letreiro terminou e o jogador confirmou: volta ao menu.
+func _ao_pedir_menu_nos_creditos() -> void:
+	acao_vitoria("menu")
+
+
 func acao_vitoria(qual: String) -> void:
 	if qual == "menu":
 		ir_para(TELA_MENU)
@@ -660,9 +679,22 @@ func _ao_morrer() -> void:
 
 
 ## Chamado quando o chefe final cai (seção 4.7: "Derrota do Colosso").
+##
+## Por que preparar a cena aqui: o nó dos créditos é reaproveitado (não é
+## recriado), então precisa começar do topo. Sem o reset, uma segunda vitória
+## abriria o letreiro já no fim.
 func vencer() -> void:
-	if tela_atual == TELA_GAMEPLAY:
-		ir_para(TELA_VITORIA)
+	if tela_atual != TELA_GAMEPLAY:
+		return
+	var tela := _raiz.get_node_or_null("Creditos/Tela")
+	if tela:
+		if tela.imagem == null:
+			var caminho := "res://assets/vitoria/creditos.jpg"
+			if ResourceLoader.exists(caminho):
+				tela.imagem = load(caminho)
+		if tela.has_method("preparar"):
+			tela.preparar()
+	ir_para(TELA_VITORIA)
 
 
 func definir_checkpoint(posicao: Vector2) -> void:

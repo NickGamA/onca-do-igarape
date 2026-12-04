@@ -86,6 +86,32 @@ func _registrar_raizes() -> void:
 ## Cada fase liga o que é dela, mas precisa APAGAR o que a anterior deixou:
 ## a Sucuri derrotada (ou não) continuava visível e processando no lago, e o
 ## jogador encontrava dois chefes na mesma cena.
+## O chefe final caiu: a fase está vencida.
+func _ao_morrer_colosso() -> void:
+	var ger := _achar_gerenciador()
+	var p := _p()
+	if p:
+		p.concluir_fase()
+	if ger and ger.has_method("vencer"):
+		# espera o corpo sumir antes de cortar para os créditos
+		await get_tree().create_timer(2.2).timeout
+		ger.vencer()
+
+
+func _achar_gerenciador() -> Node:
+	var atual: Node = self
+	while atual != null:
+		var g := atual.get_node_or_null("Gerenciador")
+		if g != null:
+			return g
+		atual = atual.get_parent()
+	return null
+
+
+func _p() -> Node:
+	return get_tree().root.get_node_or_null("Progressao")
+
+
 func _desligar_da_fase_2(raiz: Node) -> void:
 	var suc := raiz.get_node_or_null("Sucuri")
 	if suc:
@@ -104,6 +130,12 @@ func _ligar_colosso(raiz: Node) -> void:
 	_colosso.visible = true
 	_colosso.set_process_mode(Node.PROCESS_MODE_INHERIT)
 	_colosso.global_position = Vector2(16 * LADO, 9 * LADO)
+
+	# A vitória acontece quando ELE cai. Antes ninguém ligava este sinal: o
+	# Colosso morria, a tela de vitória existia, e as duas coisas nunca se
+	# encontravam — o jogador matava o chefe e o jogo continuava parado.
+	if _colosso.has_signal("morreu") and not _colosso.morreu.is_connected(_ao_morrer_colosso):
+		_colosso.morreu.connect(_ao_morrer_colosso)
 	# o chefe passa a avisar quando usa ataque de área
 	if _colosso.has_signal("ataque_conectou") and \
 			not _colosso.ataque_conectou.is_connected(_ao_ataque_de_area):
