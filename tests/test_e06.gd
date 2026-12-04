@@ -17,6 +17,9 @@ func _checar(cond: bool, desc: String) -> void:
 func _init() -> void:
 	print("=== Teste E06: Camuflagem ===")
 
+	var auto = load("res://tests/_auto.gd")
+	auto.instalar_e_liberar_tudo(self)
+
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame

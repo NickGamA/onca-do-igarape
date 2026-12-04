@@ -23,6 +23,8 @@ var quadro: int = 0
 var opcao_menu: int = 0
 var opcao_derrota: int = 0
 var opcao_vitoria: int = 0
+## Habilidade em exibição na tela de aprendizado.
+var habilidade: String = ""
 var _tempo: float = 0.0
 var _brilho: float = 0.0
 
@@ -38,6 +40,11 @@ var habilidades := [
 	 "desc": "Dano massivo sobre o dorso exposto, na janela de punição."},
 ]
 
+
+## A progressão mora num autoload que não existe em teste `-s`. Ver
+## scripts/game/prog.gd para o porquê. Aqui só o atalho.
+func _p() -> Node:
+	return get_tree().root.get_node_or_null("Progressao")
 
 func _ready() -> void:
 	layer = 100
@@ -65,10 +72,11 @@ func _sincronizar() -> void:
 		d.quadro = quadro
 		d.tempo = _tempo
 		d.brilho = _brilho
-		d.habilidades = habilidades
+		d.habilidades = _p().para_painel()
 		d.opcao_menu = opcao_menu
 		d.opcao_derrota = opcao_derrota
 		d.opcao_vitoria = opcao_vitoria
+		d.habilidade = habilidade
 		d.queue_redraw()
 
 

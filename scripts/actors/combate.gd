@@ -20,6 +20,7 @@ extends Node2D
 signal ataque_iniciado(tipo: String)
 signal golpe_conectou(alvo: Node, dano: int)
 signal sem_folego
+signal esquiva_bloqueada
 
 enum Acao { LIVRE, PREPARO, ATIVO, RECUPERACAO, ESQUIVANDO }
 
@@ -68,6 +69,11 @@ var _traco_alcance: float = 24.0
 @onready var _player: CharacterBody2D = get_parent()
 
 
+## A progressão mora num autoload que não existe em teste `-s`. Ver
+## scripts/game/prog.gd para o porquê. Aqui só o atalho.
+func _p() -> Node:
+	return get_tree().root.get_node_or_null("Progressao")
+
 func _ready() -> void:
 	# O Combate precisa rodar ANTES do _physics_process do Player: ele é quem
 	# escreve velocity e chama move_and_slide durante a ação. Sem essa
@@ -103,6 +109,12 @@ func _ler_entrada(delta: float) -> void:
 
 	# Esquiva tem prioridade: quando o jogador aperta, é porque quer sair.
 	if Input.is_action_just_pressed("dodge_roll"):
+		# REGRA DE PROGRESSÃO: a esquiva é conquistada na fase 2. Antes disso
+		# o botão responde com um aviso, não com o movimento — um botão que
+		# não faz nada pareceria bug; um aviso ensina que existe algo a ganhar.
+		if not _p().tem("esquiva"):
+			esquiva_bloqueada.emit()
+			return
 		_iniciar_esquiva()
 		return
 

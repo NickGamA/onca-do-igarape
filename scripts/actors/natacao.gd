@@ -14,6 +14,7 @@ extends Node
 ## ela nada por instinto; o que acontece é que a camuflagem e a esquiva ficam
 ## impraticáveis até a barra voltar. Punir com morte seria punir exploração.
 
+signal agua_bloqueada    # tentou entrar na água sem a habilidade de nado
 signal entrou_na_agua
 signal saiu_da_agua
 signal folego_critico
@@ -44,24 +45,78 @@ var meio: Meio = Meio.TERRA
 var submerso: bool = false
 
 var _meio_anterior: Meio = Meio.TERRA
+## Verdadeiro quando a água está recusando a entrada por falta de nado.
+## O HUD usa para o aviso, e o Player usa para parar na margem.
+var bloqueada_pela_habilidade: bool = false
+## Último ponto em terra firme. É para cá que a barreira devolve o corpo.
+var _ultima_segura: Vector2 = Vector2.ZERO
+var _aviso: float = 0.0
 var _critico_emitido: bool = false
 var _tempo_na_agua: float = 0.0
 
 @onready var _player: CharacterBody2D = get_parent()
 @onready var _vitais: Node = get_parent().get_node_or_null("Vitals")
-@onready var _nivel: Node = get_parent().get_parent().get_node_or_null("Nivel")
+## O nó do mundo. Procura SUBINDO a árvore em vez de fixar um caminho: o
+## "Mundo" já morou em dois lugares (filho do Main e, antes, "Nivel") e com
+## caminho fixo esta variável ficava null — o que silenciosamente desligava
+## a natação inteira: sem meio, sem drenagem, sem velocidade reduzida.
+@onready var _nivel: Node = _achar_mundo()
 
+
+func _achar_mundo() -> Node:
+	var atual: Node = get_parent()
+	while atual != null:
+		var m := atual.get_node_or_null("Mundo")
+		if m != null:
+			return m
+		atual = atual.get_parent()
+	return null
+
+
+## A progressão mora num autoload que não existe em teste `-s`. Ver
+## scripts/game/prog.gd para o porquê. Aqui só o atalho.
+func _p() -> Node:
+	return get_tree().root.get_node_or_null("Progressao")
 
 func _physics_process(delta: float) -> void:
 	if _player == null:
 		return
 
 	var novo_meio := _meio_na_posicao()
+
+	# REGRA DE PROGRESSÃO: sem a habilidade de nado, a água é parede.
+	# A recusa acontece aqui, e não no mapa, porque a água continua sendo
+	# visível e molhada: o jogador vê o caminho e não pode usá-lo. É essa
+	# diferença que faz a habilidade ser desejada, em vez de o caminho
+	# simplesmente não existir.
+	if novo_meio != Meio.TERRA and not _p().tem("nado"):
+		bloqueada_pela_habilidade = true
+		# Empurra de volta para a última posição em terra. Sem isto o corpo
+		# entrava no tile d'água e só então era classificado como terra: a
+		# barreira existia no estado, não no mundo, e dava para atravessar
+		# a natação inteira "andando".
+		if _ultima_segura != Vector2.ZERO:
+			_player.global_position = _ultima_segura
+			_player.velocity = Vector2.ZERO
+		_aviso = maxf(_aviso - delta, 0.0)
+		if _aviso <= 0.0:
+			_aviso = 1.2
+			agua_bloqueada.emit()
+		meio = Meio.TERRA
+		return
+	bloqueada_pela_habilidade = false
+	if novo_meio == Meio.TERRA:
+		_ultima_segura = _player.global_position
+
 	if novo_meio != _meio_anterior:
 		_ao_mudar_meio(_meio_anterior, novo_meio)
 		_meio_anterior = novo_meio
 	meio = novo_meio
 	submerso = meio != Meio.TERRA
+
+	# trava nos limites do mapa (nenhum tile tem colisão desde a E07)
+	if _nivel and _nivel.has_method("limitar"):
+		_player.global_position = _nivel.limitar(_player.global_position)
 
 	if submerso:
 		_tempo_na_agua += delta

@@ -7,6 +7,10 @@
 
 config_version=5
 
+[autoload]
+
+Progressao="*res://scripts/game/progressao.gd"
+
 [application]
 
 config/name="Onça do Igarapé"

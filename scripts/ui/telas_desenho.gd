@@ -21,6 +21,8 @@ var habilidades: Array = []
 var opcao_menu: int = 0
 var opcao_derrota: int = 0
 var opcao_vitoria: int = 0
+## Habilidade que a tela de aprendizado está mostrando.
+var habilidade: String = ""
 
 
 func _ready() -> void:
@@ -39,6 +41,8 @@ func _draw() -> void:
 			_desenhar_derrota()
 		"vitoria":
 			_desenhar_vitoria()
+		"aprendizado":
+			_desenhar_aprendizado()
 		# "gameplay": não desenha nada — o HUD da layer 10 aparece por baixo
 
 
@@ -271,6 +275,124 @@ func _desenhar_derrota() -> void:
 
 
 # ------------------------------------------------------------- vitória
+
+## Tela de aprendizado (E13): a imagem da memória + o aviso de desbloqueio.
+##
+## Duas metades, de propósito: em cima a CENA (o que Luma viveu), embaixo o
+## que mudou no jogo. Uma sem a outra falha — só a cena é bonita e inútil,
+## só o aviso é burocrático.
+func _desenhar_aprendizado() -> void:
+	var size := get_viewport_rect().size
+	draw_rect(Rect2(Vector2.ZERO, size), Color(NOITE, 0.94))
+
+	var dados := _dados_hab(habilidade)
+
+	# --- cena da memória
+	var centro := Vector2(size.x * 0.5, size.y * 0.30)
+	_desenhar_cena_aprendizado(habilidade, centro)
+
+	# --- texto
+	_texto(Vector2(size.x * 0.5, size.y * 0.52), dados["titulo"], 13, AMBAR)
+	_texto(Vector2(size.x * 0.5, size.y * 0.52 + 18), dados["frase"], 9,
+			Color(MARFIM, 0.85))
+
+	# --- o aviso de desbloqueio
+	var y := size.y * 0.68
+	draw_rect(Rect2(size.x * 0.5 - 130, y - 12, 260, 24), Color(AGUA, 0.35), true)
+	draw_rect(Rect2(size.x * 0.5 - 130, y - 12, 260, 24), FOLHA, false, 1.0)
+	_texto(Vector2(size.x * 0.5, y - 4), "HABILIDADE DESBLOQUEADA", 9, FOLHA)
+	_texto(Vector2(size.x * 0.5, y + 8), dados["nome"].to_upper(), 11, MARFIM)
+
+	_texto(Vector2(size.x * 0.5, size.y - 22), dados["dica"], 8,
+			Color(MARFIM, 0.6))
+
+	var brilho: float = 0.5 + 0.5 * sin(tempo * 2.2)
+	_texto(Vector2(size.x * 0.5, size.y - 10), "ENTER  continuar", 9,
+			Color(MARFIM, 0.4 + 0.4 * brilho))
+
+
+func _dados_hab(id: String) -> Dictionary:
+	match id:
+		"nado":
+			return {
+				"nome": "Nado",
+				"titulo": "A LAGOA ENSINA",
+				"frase": "Luma lembra da mãe atravessando o igarapé cheio, "
+						+ "sem medo. A água deixa de ser parede.",
+				"dica": "Segure o movimento na água. Nadar custa fôlego.",
+			}
+		"esquiva":
+			return {
+				"nome": "Esquiva",
+				"titulo": "A PEDRA DA MÃE",
+				"frase": "A pedra tem o formato da cabeça dela. Luma lembra: "
+						+ "o corpo desvia antes da cabeça decidir.",
+				"dica": "ESPAÇO esquiva. Custa fôlego e dá invencibilidade breve.",
+			}
+		"camuflagem":
+			return {
+				"nome": "Camuflagem",
+				"titulo": "O MATO ESCONDE",
+				"frase": "Luma aprende a ficar imóvel entre as folhas altas.",
+				"dica": "Q camufla na vegetação alta. Atacar revela.",
+			}
+		_:
+			return {"nome": id.capitalize(), "titulo": "APRENDIZADO",
+					"frase": "", "dica": ""}
+
+
+## A cena em si — desenhada, não uma imagem pronta.
+##
+## Por que desenhar: a arte final ainda não existe, e uma cena desenhada com
+## a paleta do jogo é coerente com as outras telas. Quando a ilustração
+## chegar, cada bloco vira um Sprite2D e o texto continua igual.
+func _desenhar_cena_aprendizado(id: String, c: Vector2) -> void:
+	var pulso: float = 0.5 + 0.5 * sin(tempo * 1.8)
+	match id:
+		"nado":
+			# a lagoa e a onça dentro dela, com ondulações
+			draw_circle(c + Vector2(0, 10), 40, Color(AGUA, 0.85))
+			draw_arc(c + Vector2(0, 10), 40, 0, TAU, 40, Color(FOLHA, 0.6), 1.5, true)
+			for i in 3:
+				var r: float = 14.0 + fmod(tempo * 12.0 + i * 12.0, 28.0)
+				draw_arc(c + Vector2(0, 10), r, 0, TAU, 32,
+						Color(FOLHA, (1.0 - r / 44.0) * 0.5), 1.2, true)
+			# Luma de perfil, baixa na água
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-24, 6), c + Vector2(-10, -4), c + Vector2(16, -2),
+				c + Vector2(24, 4), c + Vector2(10, 12), c + Vector2(-14, 12)
+			]), AMBAR)
+			draw_circle(c + Vector2(18, 0), 6, AMBAR)
+			draw_circle(c + Vector2(20, -1), 1.4, NOITE)
+			# cabeça deitada na água
+			draw_line(c + Vector2(20, 4), c + Vector2(30, 4), Color(MARFIM, 0.8), 1.5, true)
+			# reflexo da lua/da luz
+			draw_circle(c + Vector2(-14, -22), 5, Color(MARFIM, 0.55 + 0.2 * pulso))
+		"esquiva":
+			# feixe de luz e a pedra com a cabeça
+			for i in 6:
+				var w: float = 16.0 + i * 7.0
+				draw_line(c + Vector2(-w, -52), c + Vector2(-w * 0.4, 4),
+						Color(AMBAR, 0.04 + 0.025 * i), 4.0, true)
+				draw_line(c + Vector2(w, -52), c + Vector2(w * 0.4, 4),
+						Color(AMBAR, 0.04 + 0.025 * i), 4.0, true)
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(-30, 26), c + Vector2(-34, -2), c + Vector2(-22, -16),
+				c + Vector2(-15, -3), c + Vector2(15, -3), c + Vector2(22, -16),
+				c + Vector2(34, -2), c + Vector2(30, 26)
+			]), Color("#3E4A48"))
+			draw_circle(c + Vector2(-10, 6), 2.6, NOITE)
+			draw_circle(c + Vector2(10, 6), 2.6, NOITE)
+			for i in 12:
+				var a: float = TAU * float(i) / 12.0
+				var p: Vector2 = c + Vector2(cos(a) * 40.0, sin(a) * 26.0 + 20.0)
+				draw_colored_polygon(PackedVector2Array([
+					p, p + Vector2(-3, -11), p + Vector2(3, -10)
+				]), Color(FOLHA, 0.5))
+		_:
+			draw_circle(c, 30, Color(AGUA, 0.6))
+			draw_arc(c, 42, 0, TAU, 32, Color(AMBAR, 0.5 + 0.3 * pulso), 2.0, true)
+
 
 func _desenhar_vitoria() -> void:
 	# alvorecer: gradiente de noite para âmbar, feito em faixas

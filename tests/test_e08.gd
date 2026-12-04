@@ -27,14 +27,28 @@ func _contar_frames_ate(cond: Callable, limite: int = 600) -> int:
 	return -1
 
 
+## A fase 1 deixa os chefes desligados (eles são das fases 2 e 3). Este
+## teste mede o chefe, então liga o nó antes de tudo.
+func _ativar_chefe(arvore, nome: String) -> Node:
+	var no = arvore.root.find_child(nome, true, false)
+	if no:
+		no.visible = true
+		no.process_mode = Node.PROCESS_MODE_INHERIT
+	return no
+
+
 func _init() -> void:
 	print("=== Teste E08: Sucuri Territorial ===")
+
+	var auto = load("res://tests/_auto.gd")
+	auto.instalar_e_liberar_tudo(self)
 
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
 	await process_frame
 
+	_ativar_chefe(self, "Sucuri")
 	var suc = main.get_node_or_null("Sucuri")
 	_checar(suc != null, "Sucuri existe na cena")
 	if suc == null:

@@ -17,6 +17,9 @@ func _checar(cond: bool, desc: String) -> void:
 func _init() -> void:
 	print("=== Teste E09: telas e transições ===")
 
+	var auto = load("res://tests/_auto.gd")
+	auto.instalar_e_liberar_tudo(self)
+
 	var raiz = load("res://scenes/root.tscn").instantiate()
 	raiz.set_process_mode(Node.PROCESS_MODE_ALWAYS)
 	root.add_child(raiz)
@@ -137,7 +140,11 @@ func _init() -> void:
 	for h in desenho.habilidades:
 		if h.get("bloqueada", false):
 			bloqueadas += 1
-	_checar(bloqueadas == 1, "1 habilidade bloqueada, como o TDE1 (%d)" % bloqueadas)
+	# Antes da E13 este teste liberava tudo e exigia 1 bloqueada (a "Mordida
+	# Craniana" do documento). A E13 mudou o painel para o ESTADO REAL da
+	# progressão: com todas as habilidades liberadas, nenhuma aparece bloqueada.
+	_checar(bloqueadas == 0,
+			"com tudo desbloqueado, nenhuma aparece bloqueada (%d)" % bloqueadas)
 
 	# --- navegação por teclado (W/S e setas) e mouse ---
 	print("\n  --- navegação das telas ---")

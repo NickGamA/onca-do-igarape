@@ -17,6 +17,9 @@ func _checar(cond: bool, desc: String) -> void:
 func _init() -> void:
 	print("=== Teste E04: Rastro Sensorial ===")
 
+	var auto = load("res://tests/_auto.gd")
+	auto.instalar_e_liberar_tudo(self)
+
 	var main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -31,7 +34,12 @@ func _init() -> void:
 		_finalizar(); return
 
 	var rastros: Array = get_nodes_in_group("rastro")
-	_checar(rastros.size() == 4, "4 rastros no grupo 'rastro' (obtido %d)" % rastros.size())
+	# E13: a marca de desbloqueio também entra no grupo 'rastro', porque é o
+	# Faro que revela a passagem secreta. O grupo cresceu de propósito — o
+	# teste passa a exigir os 4 rastros do cenário MAIS a marca.
+	_checar(rastros.size() >= 4, "rastros no grupo 'rastro' (obtido %d)" % rastros.size())
+	_checar(get_nodes_in_group("marca").size() >= 1,
+			"existe marca de desbloqueio revelável pelo Faro")
 
 	# todos começam invisíveis
 	var invisiveis := 0

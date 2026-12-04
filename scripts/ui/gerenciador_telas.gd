@@ -27,6 +27,8 @@ const TELA_GAMEPLAY := "gameplay"
 const TELA_PAINEL := "painel"
 const TELA_DERROTA := "derrota"
 const TELA_VITORIA := "vitoria"
+## Aprendizado: a cena em que Luma descobre uma habilidade (E13).
+const TELA_APRENDIZADO := "aprendizado"
 
 ## Quantas vezes o jogador precisa apertar espaço na abertura (seção 4.1).
 const QUADROS_ABERTURA := 3
@@ -37,6 +39,11 @@ var quadro_abertura: int = 0
 var checkpoint: Vector2 = Vector2(320, 260)
 var abertura_ja_vista: bool = false
 
+## Habilidade sendo mostrada na tela de aprendizado.
+var habilidade_aprendida: String = ""
+## De onde voltar depois da cena de aprendizado.
+var _voltar_para: String = TELA_GAMEPLAY
+
 var _jogo: Node2D
 var _camada_ui: CanvasLayer
 var _tempo_tela: float = 0.0
@@ -46,6 +53,11 @@ const TRAVA_TRANSICAO := 0.25
 
 @onready var _raiz: Node = get_parent()
 
+
+## A progressão mora num autoload que não existe em teste `-s`. Ver
+## scripts/game/prog.gd para o porquê. Aqui só o atalho.
+func _p() -> Node:
+	return get_tree().root.get_node_or_null("Progressao")
 
 func _ready() -> void:
 	# PROCESS_MODE_ALWAYS é obrigatório: nas telas de painel/derrota/vitória
@@ -212,6 +224,11 @@ func _process(delta: float) -> void:
 		TELA_VITORIA:
 			if _confirmou():
 				acao_vitoria("menu")
+		TELA_APRENDIZADO:
+			# Aceita Espaço aqui: nesta tela Luma não se move, então a
+			# esquiva não pode ser disparada pelo mesmo toque.
+			if _confirmou() or Input.is_action_just_pressed("ui_accept"):
+				concluir_aprendizado()
 
 
 # ------------------------------------------------------------ transições
@@ -231,6 +248,29 @@ func fechar_painel() -> void:
 		ir_para(TELA_GAMEPLAY)
 
 
+## Abre a cena de aprendizado de uma habilidade (E13, seção 4.4).
+##
+## Por que uma tela e não uma notificação: a progressão do TDE1 é narrativa.
+## O desbloqueio acontece porque Luma LEMBROU de algo, e uma memória merece
+## a tela inteira — de outro modo o jogador só vê um ícone novo no painel e
+## não sabe o que mudou no mundo.
+func mostrar_aprendizado(habilidade: String) -> void:
+	if tela_atual == TELA_APRENDIZADO:
+		return
+	habilidade_aprendida = habilidade
+	_voltar_para = TELA_GAMEPLAY if tela_atual == TELA_GAMEPLAY else tela_atual
+	ir_para(TELA_APRENDIZADO)
+
+
+## Confirma a cena de aprendizado: desbloqueia de fato e volta ao jogo.
+func concluir_aprendizado() -> void:
+	if tela_atual != TELA_APRENDIZADO:
+		return
+	_p().desbloquear(habilidade_aprendida)
+	habilidade_aprendida = ""
+	ir_para(TELA_GAMEPLAY)
+
+
 func ir_para(nova: String) -> void:
 	tela_atual = nova
 	_tempo_tela = 0.0
@@ -242,7 +282,8 @@ func ir_para(nova: String) -> void:
 func _aplicar_estado() -> void:
 	# O motor pausa no painel e nas telas de resultado: é o que o documento
 	# pede ("pausa árvore de nós", "desativa processamento de input").
-	var pausar := tela_atual in [TELA_PAINEL, TELA_DERROTA, TELA_VITORIA]
+	var pausar := tela_atual in [TELA_PAINEL, TELA_DERROTA, TELA_VITORIA,
+			TELA_APRENDIZADO]
 	# Pausa só o conteúdo do jogo. get_tree().paused = true congelaria a
 	# própria UI e o gerenciador, e o jogador não conseguiria sair da tela.
 	if _jogo:
@@ -254,6 +295,8 @@ func _aplicar_estado() -> void:
 
 	if _camada_ui and _camada_ui.has_method("mostrar_tela"):
 		_camada_ui.mostrar_tela(tela_atual)
+	if _camada_ui is CanvasLayer:
+		_camada_ui.habilidade = habilidade_aprendida
 
 
 func _avancar_abertura() -> void:

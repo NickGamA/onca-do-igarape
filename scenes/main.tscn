@@ -1,4 +1,4 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/world/sala.gd" id="1_sala"]
 [ext_resource type="Script" path="res://scripts/world/nivel.gd" id="2_nivel"]
@@ -10,6 +10,11 @@
 [ext_resource type="PackedScene" path="res://scenes/props/vegetacao_alta.tscn" id="8_veg"]
 [ext_resource type="PackedScene" path="res://scenes/actors/sucuri.tscn" id="9_sucuri"]
 [ext_resource type="PackedScene" path="res://scenes/actors/colosso.tscn" id="10_colosso"]
+[ext_resource type="Script" path="res://scripts/world/mundo.gd" id="11_mundo"]
+[ext_resource type="Script" path="res://scripts/world/fase1.gd" id="12_fase1"]
+[ext_resource type="Script" path="res://scripts/world/fase2.gd" id="13_fase2"]
+[ext_resource type="Script" path="res://scripts/world/fase3.gd" id="14_fase3"]
+[ext_resource type="Script" path="res://scripts/world/controlador_fases.gd" id="15_ctrl"]
 
 [node name="Main" type="Node2D"]
 y_sort_enabled = true
@@ -18,8 +23,8 @@ script = ExtResource("1_sala")
 [node name="TileMapLayer" type="TileMapLayer" parent="."]
 tile_set = ExtResource("3_tileset")
 
-[node name="Nivel" type="Node2D" parent="."]
-script = ExtResource("2_nivel")
+[node name="Mundo" type="Node2D" parent="."]
+script = ExtResource("11_mundo")
 tilemap_path = NodePath("../TileMapLayer")
 
 [node name="Rastros" type="Node2D" parent="."]
@@ -62,13 +67,38 @@ ponto_a = Vector2(400, 250)
 ponto_b = Vector2(560, 250)
 
 [node name="Sucuri" parent="." instance=ExtResource("9_sucuri")]
+visible = false
+process_mode = 4
 position = Vector2(700, 300)
 
 [node name="Colosso" parent="." instance=ExtResource("10_colosso")]
+visible = false
+process_mode = 4
 position = Vector2(860, 250)
 
 [node name="Player" parent="." instance=ExtResource("4_luma")]
 position = Vector2(320, 260)
+
+[node name="Fases" type="Node2D" parent="."]
+
+[node name="Fase1" type="Node2D" parent="Fases"]
+script = ExtResource("12_fase1")
+tilemap_path = NodePath("../../TileMapLayer")
+
+[node name="Fase2" type="Node2D" parent="Fases"]
+visible = false
+process_mode = 4
+script = ExtResource("13_fase2")
+tilemap_path = NodePath("../../TileMapLayer")
+
+[node name="Fase3" type="Node2D" parent="Fases"]
+visible = false
+process_mode = 4
+script = ExtResource("14_fase3")
+tilemap_path = NodePath("../../TileMapLayer")
+
+[node name="Controlador" type="Node2D" parent="."]
+script = ExtResource("15_ctrl")
 
 [node name="HUD" parent="." instance=ExtResource("5_hud")]
 no_principal = NodePath("..")

@@ -24,8 +24,21 @@ func _contar_ate(cond: Callable, limite: int = 900) -> int:
 	return -1
 
 
+## A fase 1 deixa os chefes desligados (eles são das fases 2 e 3). Este
+## teste mede o chefe, então liga o nó antes de tudo.
+func _ativar_chefe(arvore, nome: String) -> Node:
+	var no = arvore.root.find_child(nome, true, false)
+	if no:
+		no.visible = true
+		no.process_mode = Node.PROCESS_MODE_INHERIT
+	return no
+
+
 func _init() -> void:
 	print("=== Teste E10: Colosso do Remanso ===")
+
+	var auto = load("res://tests/_auto.gd")
+	auto.instalar_e_liberar_tudo(self)
 
 	var raiz = load("res://scenes/root.tscn").instantiate()
 	raiz.set_process_mode(Node.PROCESS_MODE_ALWAYS)
@@ -37,6 +50,7 @@ func _init() -> void:
 	var ger = raiz.get_node("Gerenciador")
 	var pl = jogo.get_node("Player")
 	var vit = pl.get_node("Vitals")
+	_ativar_chefe(self, "Colosso")
 	var col = jogo.get_node_or_null("Colosso")
 
 	_checar(col != null, "Colosso existe na cena")
